@@ -319,7 +319,8 @@ public:
 		if (index < 0 || index >= kNumParams || t_pushing == index)
 			return;
 		if (isSynth(index)) {
-			buttonRules(index, plain >= 0.5f);
+			if (!loading_.load())
+				buttonRules(index, plain >= 0.5f);
 			return;
 		}
 		localChanged(index, plain);
@@ -361,7 +362,9 @@ public:
 	// effSetChunk (wrapped below): the program re-pick that follows a project load is ignored.
 	VstIntPtr setChunk(AEffect *e, VstIntPtr value, void *ptr, VstIntPtr (*orig)(AEffect *, VstInt32, VstInt32, VstIntPtr, void *, float))
 	{
+		loading_.store(true);   // a state load sets every parameter in turn: the button rules stay out of it
 		const VstIntPtr r = orig(e, effSetChunk, 0, value, ptr, 0.0f);
+		loading_.store(false);
 		if (r) {
 			ignoreProgUntil_.store(nowMs() + 2000);
 			stateAt_.store(nowMs());
@@ -929,7 +932,7 @@ private:
 	bool kbShift_ = false;
 	std::atomic<bool> held_[kNumParams] = {};
 	std::atomic<bool> tell_[kNumParams] = {};
-	std::atomic<bool> downFirst_{false};
+	std::atomic<bool> downFirst_{false}, loading_{false};
 	std::atomic<bool> release_[kNumParams] = {};
 	long long lastFire_[kNumParams] = {0};
 	std::thread worker_;
