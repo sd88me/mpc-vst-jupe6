@@ -1,0 +1,7 @@
+build/
+dist/
+private/
+tools/__pycache__/
+# the skin's licensed fonts: not distributed (tools/fonts/FONTS.md)
+tools/fonts/Univers_53_Extended_Regular.otf
+tools/fonts/Earth_Normal.ttf
