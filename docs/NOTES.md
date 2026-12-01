@@ -21,6 +21,16 @@ JP-6 Service Notes (module board circuit diagram p.12, VCF detail p.11, circuit 
   Small-signal gain and phase at Q~56 (damp 0.05): within 0.7 % of ngspice at 96 kHz, 0.2 % at 192 kHz.
 - Beta ("Jovian-6 Beta", uid Jv6B) staged on the Live III in `/nvme/VST2 Plugins` 2026-12-01, **MPC not restarted**, so it has not been loaded.
 
+## CPU (Live III, `tests/bench_device.cpp` pinned with taskset, 48 kHz, 128-sample blocks, MPC running alongside; 2026-12-01)
+| | A76 (core 5) mean / worst block | A55 (core 1) mean |
+|---|---|---|
+| first build, HQ, 6 voices | 65-70 % / 116-151 % | 113-137 % |
+| after the CPU round, HQ, 6 voices | 32-39 % / 56-69 % | not rerun |
+| after the CPU round, ECO, 6 voices | 19-26 % / 45-55 % | not rerun |
+| after the CPU round, HQ, 1 voice | 5.5 % / 33 % | |
+The worst blocks include the note-on block and whatever else the MPC was doing (1 voice still shows 33 %). The CPU round left the sound within
+3 LSB (16-bit) of the golden renders. `-O3 -ffast-math` would add only ~5 %, so the SDK's own flags stay. Gen1 (Force, armv7) not measured.
+
 ## Assumed (waits on data)
 RA11-RA14 resistor-array values (the 1/62 attenuators), the resonance law, level compensation, the S/H settling, the envelope and LFO
 curves (no firmware dump: built from the manuals' time ranges), VCO tuning spread, noise level. No comparison against a real unit exists.

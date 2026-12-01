@@ -44,6 +44,7 @@ def printed_panel(ink_path):
     img = nt.nodes.new("ShaderNodeTexImage"); img.image = bpy.data.images.load(ink_path); img.interpolation = "Cubic"
     img.image.alpha_mode = "STRAIGHT"
     uv = nt.nodes.new("ShaderNodeTexCoord"); Lk(uv.outputs["UV"], img.inputs["Vector"])
+    Lk(img.outputs["Color"], ink.inputs["Base Color"])   # the ink's own colour (white legends, blue bands, orange brackets)
     mix = nt.nodes.new("ShaderNodeMixShader")
     Lk(img.outputs["Alpha"], mix.inputs["Fac"]); Lk(paint.outputs[0], mix.inputs[1]); Lk(ink.outputs[0], mix.inputs[2])
     Lk(mix.outputs[0], out.inputs["Surface"])
@@ -69,7 +70,8 @@ def plastic(name, base, rough=0.32, emit=None, emit_s=0.0, sss=0.0):
     return m
 
 
-BTN_COLOURS = {"purple": (0.20, 0.14, 0.42), "cream": (0.70, 0.66, 0.52), "lightblue": (0.36, 0.48, 0.80), "blue": (0.10, 0.20, 0.62)}
+BTN_COLOURS = {"purple": (0.30, 0.22, 0.62), "cream": (0.72, 0.68, 0.54), "cream_h": (0.72, 0.68, 0.54), "white": (0.78, 0.77, 0.72),
+               "lightblue": (0.30, 0.45, 0.85), "blue": (0.10, 0.20, 0.62)}
 
 
 # ------------------------------------------------------------------------------------------------ geometry helpers
@@ -112,12 +114,18 @@ def page_plate(pg):
     # give the plate thickness so a boolean can punch it
     sol = plate.modifiers.new("solid", "SOLIDIFY"); sol.thickness = 0.03; sol.offset = -1
     for sl in pg["slots"]:
+        if "hx0" in sl:   # the bender's slot, across
+            cx, cy, w, h = (sl["hx0"] + sl["hx1"]) / 2, sl["hy"], sl["hx1"] - sl["hx0"], sl["hh"]
+            cutter(cx, cy, w, h); recess(cx, cy, w, h, depth=0.08)
+            continue
         cx, cy, w, h = sl["x"], (sl["y0"] + sl["y1"]) / 2, sl["w"], sl["y1"] - sl["y0"]
         cutter(cx, cy, w, h); recess(cx, cy, w, h, depth=0.06)
     for ho in pg["holes"]:
         x, y, w, h = ho["x"], ho["y"], ho["w"], ho["h"]
         cx, cy = x + w / 2, y + h / 2
-        if ho["kind"] == "well":
+        if ho["kind"] == "ledwell":
+            rbox("ledwell", w, h, 0.004, cx, cy, 0.0, M_BEZ)
+        elif ho["kind"] == "well":
             cutter(cx, cy, w, h); recess(cx, cy, w, h, depth=0.08)
         elif ho["kind"] == "lcd":   # a value window: a bevelled black frame round dark glass
             fr = rbox("lcdframe", w + 8, h + 8, 0.025, cx, cy, 0.0, M_BEZ, bev=0.01)
@@ -137,9 +145,9 @@ def slider_cap():
     """The slider cap: a light grey block with rounded edges, a cross groove at the middle and an orange mark either side of it."""
     w, h = L["cap"]
     o = box("cap", w / 100.0, h / 100.0, 0.16, (0, 0, 0.08), M_CAP); bevel(o, 0.022, 4); smooth(o, 30)
-    g = box("groove", w / 100.0 * 1.02, 0.018, 0.02, (0, 0, 0.162), M_HOLE); g.parent = o
-    for sx in (-1, 1):
-        mk = box("mark", 0.11, 0.022, 0.006, (sx * w / 100.0 * 0.27, 0, 0.162), M_ORANGE); mk.parent = o
+    box("groove", w / 100.0 * 0.30, 0.016, 0.012, (0, 0, 0.162), M_HOLE)
+    for sx in (-1, 1):   # the orange marks: short, at each end of the cap's top (as the photos show)
+        box("mark", 0.10, 0.026, 0.008, (sx * (w / 200.0 - 0.085), 0, 0.163), M_ORANGE)
     # the cap's stem in the slot (just a dark shadow under it)
     return o
 
@@ -163,23 +171,73 @@ def grey_knob(name):
     return body
 
 
+def glow_plastic(name, base, lit):
+    """The small buttons: translucent light grey plastic with a lamp behind; lit, it glows red from the centre out (a spherical
+    gradient on the cap's own coordinates drives the emission), the edges staying the plastic's colour."""
+    m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; Lk = nt.links.new
+    b = nt.nodes["Principled BSDF"]
+    b.inputs["Base Color"].default_value = (*base, 1); b.inputs["Roughness"].default_value = 0.22
+    _inp(b, "Specular IOR Level", "Specular").default_value = 0.55
+    _inp(b, "Coat Weight", "Clearcoat").default_value = 0.4
+    s_ = _inp(b, "Subsurface Weight", "Subsurface")
+    if s_: s_.default_value = 0.25
+    if lit:
+        tc = nt.nodes.new("ShaderNodeTexCoord"); mp = nt.nodes.new("ShaderNodeMapping")
+        mp.inputs["Scale"].default_value = (2.1, 2.3, 0.0)   # object space: the cap is a unit cube scaled
+        gr = nt.nodes.new("ShaderNodeTexGradient"); gr.gradient_type = "SPHERICAL"
+        Lk(tc.outputs["Object"], mp.inputs["Vector"]); Lk(mp.outputs["Vector"], gr.inputs["Vector"])
+        ramp = nt.nodes.new("ShaderNodeValToRGB")
+        ramp.color_ramp.elements[0].position = 0.12; ramp.color_ramp.elements[0].color = (0, 0, 0, 1)
+        ramp.color_ramp.elements[1].position = 0.62; ramp.color_ramp.elements[1].color = (1, 1, 1, 1)
+        Lk(gr.outputs["Fac"], ramp.inputs["Fac"])
+        mul = nt.nodes.new("ShaderNodeMath"); mul.operation = "MULTIPLY"; mul.inputs[1].default_value = 3.2
+        Lk(ramp.outputs["Color"], mul.inputs[0])
+        _inp(b, "Emission Color", "Emission").default_value = (1.0, 0.03, 0.015, 1)
+        Lk(mul.outputs[0], b.inputs["Emission Strength"])
+        tint = nt.nodes.new("ShaderNodeMix"); tint.data_type = "RGBA"
+        tint.inputs[6].default_value = (*base, 1); tint.inputs[7].default_value = (0.80, 0.06, 0.04, 1)
+        Lk(ramp.outputs["Color"], tint.inputs["Factor"]); Lk(tint.outputs[2], b.inputs["Base Color"])
+    return m
+
+
+def led_mat(lit):
+    if lit:
+        return mat("ledon", (0.9, 0.04, 0.02), 0.15, spec=0.8, emit=(1.0, 0.025, 0.01), emit_s=2.6)
+    return mat("ledoff", (0.13, 0.012, 0.01), 0.12, spec=0.8, coat=0.8)
+
+
 def button(style, lit):
     if style == "small":
         w, h = L["btn_s"]
-        if lit:
-            m = plastic("btnlit", (0.55, 0.02, 0.015), 0.30, emit=(1.0, 0.03, 0.02), emit_s=3.0, sss=0.0)   # a red glow, not a pale cap
-        else:
-            m = plastic("btnoff", (0.62, 0.62, 0.60), 0.30, sss=0.2)
-        o = box("btn", w / 100.0, h / 100.0, 0.12, (0, 0, 0.06), m); bevel(o, 0.018, 4); smooth(o, 30)
+        o = box("btn", w / 100.0, h / 100.0, 0.13, (0, 0, 0.065), glow_plastic("btn", (0.66, 0.66, 0.64), lit))
+        bevel(o, 0.03, 5); smooth(o, 30)
         return o
-    w, h = L["btn_l"]
-    m = plastic("btn" + style, BTN_COLOURS.get(style, (0.4, 0.4, 0.4)), 0.36)
-    o = box("btn", w / 100.0, h / 100.0, 0.14, (0, 0, 0.07), m); bevel(o, 0.03, 4); smooth(o, 30)
-    led = box("led", 0.12, 0.045, 0.01, (0, h / 100.0 * 0.30, 0.142),
-              mat("led", (0.9, 0.05, 0.03), 0.2, emit=(1.0, 0.06, 0.02), emit_s=6.0) if lit else mat("ledoff", (0.16, 0.02, 0.02), 0.25))
-    led.parent = o
+    w, h = {"cream_h": L["btn_h"]}.get(style, L["btn_l"])
+    m = plastic("btn" + style, BTN_COLOURS.get(style, (0.4, 0.4, 0.4)), 0.30)
+    _inp(m.node_tree.nodes["Principled BSDF"], "Coat Weight", "Clearcoat").default_value = 0.25
+    o = box("btn", w / 100.0, h / 100.0, 0.16, (0, 0, 0.08), m); bevel(o, 0.04, 6); smooth(o, 30)
+    # the LED: a small rectangle recessed into the cap's top, a third of the way down, in a dark bezel
+    ly = h / 100.0 * 0.5 - 0.11
+    dz = -0.015 if lit else 0.0
     if lit:
-        o.location.z = -0.02   # pressed in a little
+        o.location.z += dz
+    box("ledbz", 0.18, 0.09, 0.012, (0, ly, 0.158 + dz), M_BEZ)
+    box("led", 0.14, 0.055, 0.012, (0, ly, 0.162 + dz), led_mat(lit))
+    return o
+
+
+def lone_led(lit):
+    w, h = L["led"]
+    o = box("led", w / 100.0, h / 100.0, 0.03, (0, 0, 0.015), led_mat(lit)); bevel(o, 0.008, 3)
+    return o
+
+
+def lever():
+    """The bender's handle: a black moulded lever head, ribbed across, seen from above."""
+    lw = L["lever_w"]
+    o = box("lever", lw / 100.0, 0.46, 0.20, (0, 0, 0.10), bakelite("leverk", (0.012, 0.012, 0.013))); bevel(o, 0.05, 6); smooth(o, 30)
+    for i in range(-3, 4):
+        box("rib", lw / 100.0 * 0.86, 0.018, 0.012, (0, i * 0.055, 0.203), mat("rib", (0.03, 0.03, 0.032), 0.5))
     return o
 
 
@@ -240,10 +298,14 @@ if what in ("all", "parts"):
     render_part("knob", lambda: grey_knob("k"), kb, kb, [("%02d" % i, (lambda a: lambda o: turn(o, a))(a)) for i, a in enumerate(L["knob_angles"])])
     for key, angles in L["stepped"].items():
         render_part(key, lambda: grey_knob("k"), kb, kb, [("%02d" % i, (lambda a: lambda o: turn(o, a))(a)) for i, a in enumerate(angles)])
-    for style in ("small", "purple", "cream", "lightblue"):
-        w, h = L["btn_s"] if style == "small" else L["btn_l"]
+    for style in L["styles"]:
+        w, h = {"small": L["btn_s"], "cream_h": L["btn_h"]}.get(style, L["btn_l"])
         for lit in (False, True):
             render_part("btn_%s_%s" % (style, "on" if lit else "off"), (lambda s, l: lambda: button(s, l))(style, lit), w + 4, h + 4)
+    lw, lh = L["led"]
+    for lit in (False, True):
+        render_part("led_%s" % ("on" if lit else "off"), (lambda l: lambda: lone_led(l))(lit), lw + 8, lh + 8)
+    render_part("lever", lever, L["lever_w"] + 24, 64)
     sizes = sorted({(k[4], k[5]) for k in L["kb"]})
     for w, h in sizes:
         for lit in (False, True):
