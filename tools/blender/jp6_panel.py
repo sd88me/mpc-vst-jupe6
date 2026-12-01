@@ -167,7 +167,7 @@ def button(style, lit):
     if style == "small":
         w, h = L["btn_s"]
         if lit:
-            m = plastic("btnlit", (0.95, 0.30, 0.28), 0.30, emit=(1.0, 0.18, 0.12), emit_s=2.2, sss=0.2)
+            m = plastic("btnlit", (0.55, 0.02, 0.015), 0.30, emit=(1.0, 0.03, 0.02), emit_s=3.0, sss=0.0)   # a red glow, not a pale cap
         else:
             m = plastic("btnoff", (0.62, 0.62, 0.60), 0.30, sss=0.2)
         o = box("btn", w / 100.0, h / 100.0, 0.12, (0, 0, 0.06), m); bevel(o, 0.018, 4); smooth(o, 30)

@@ -174,9 +174,9 @@ class Page:
             if long:
                 n = str(10 - i)
                 if nums_l:
-                    self.ink.text(n, cx - 30, y + 1, 11.5, "r")
+                    self.ink.text(n, cx - 28, y + 1, 10.5, "r")
                 if nums_r:
-                    self.ink.text(n, cx + 30, y + 1, 11.5, "l")
+                    self.ink.text(n, cx + 28, y + 1, 10.5, "l")
 
     # -- controls
     def slider(self, key, cx, name=None, nums=(False, False), sub=None):
@@ -305,21 +305,21 @@ def page_vco():
     p.radio("lfo1_wave", [(140, 168 + 46 * i) for i in range(4)], glyphs=["tri", "sawdown", "square", None])
     p.ink.text("RANDOM", 158, 168 + 46 * 3 + 36, 9.5)
     # VCO MOD: LFO, ENV-1; VCO-1 / VCO-2
-    p.slider("vcomod_lfo", 236, "LFO", nums=(True, False))
-    p.slider("vcomod_env", 290, "ENV-1", nums=(False, True))
-    p.button("vcomod_vco1", 320, 230, caption="VCO-1", cap_pos="above")
-    p.button("vcomod_vco2", 320, 290, caption="VCO-2", cap_pos="below")
+    p.slider("vcomod_lfo", 246, "LFO", nums=(True, False))
+    p.slider("vcomod_env", 298, "ENV-1", nums=(False, False))
+    p.button("vcomod_vco1", 326, 230, caption="VCO-1", cap_pos="above")
+    p.button("vcomod_vco2", 326, 290, caption="VCO-2", cap_pos="below")
     # PWM: PW, PWM; ENV-1 / LFO
-    p.slider("pw", 402, "PW", nums=(True, False))
-    p.slider("pwm", 456, "PWM", nums=(False, True))
-    p.radio("pwm_src", [(486, 230), (486, 290)], captions=["ENV-1", "LFO"], cap_pos="above")
-    p.ink.line(456 + 18, SL_CAPY, 504, SL_CAPY, 1.2)          # the PWM name's leader to its selector, as on the panel
-    p.ink.line(504, SL_CAPY, 504, 205, 1.2)
+    p.slider("pw", 412, "PW", nums=(True, False))
+    p.slider("pwm", 464, "PWM", nums=(False, False))
+    p.radio("pwm_src", [(492, 230), (492, 290)], captions=["ENV-1", "LFO"], cap_pos="above")
+    p.ink.line(464 + 18, SL_CAPY, 510, SL_CAPY, 1.2)          # the PWM name's leader to its selector, as on the panel
+    p.ink.line(510, SL_CAPY, 510, 205, 1.2)
     # VCO-1: CROSS MOD MANUAL / ENV-1; RANGE; WAVEFORM
-    p.slider("xmod_manual", 570, "MANUAL", nums=(True, False))
-    p.slider("xmod_env", 624, "ENV-1")
-    p.ink.text("CROSS MOD", 597, SL_CAPY - 30, 10.5)
-    p.ink.poly([(570, SL_CAPY - 12), (570, SL_CAPY - 20), (624, SL_CAPY - 20), (624, SL_CAPY - 12)], 1.2)
+    p.slider("xmod_manual", 580, "MANUAL", nums=(True, False))
+    p.slider("xmod_env", 632, "ENV-1")
+    p.ink.text("CROSS MOD", 606, SL_CAPY - 30, 10.5)
+    p.ink.poly([(580, SL_CAPY - 12), (580, SL_CAPY - 20), (632, SL_CAPY - 20), (632, SL_CAPY - 12)], 1.2)
     feet_knob(p, "vco1_range", 716, 250, vco2=False)
     p.ink.text("WAVEFORM", 772, SL_CAPY, 10.5)
     p.button("vco1_tri", 752, 190, glyph_kind="tri")

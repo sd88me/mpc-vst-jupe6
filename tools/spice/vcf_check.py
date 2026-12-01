@@ -47,7 +47,7 @@ def deck(mode, fc, damp, amp, f, secs):
             out1 = "hp1" if mode != 0 else "lp1"
             lines += ["Bdv dv 0 V=v(%s)*%g" % (out1, DIV), "Rd dv d %g" % RD, "D1 d 0 dm", "D2 0 d dm", ".model dm D(IS=%g N=%g)" % (IS, N)]
     out = "hp2" if mode == 2 else "lp2"
-    lines += [".options reltol=1e-6 abstol=1e-15 vntol=1e-9 method=gear", ".tran 20n %g 0 20n uic" % secs,
+    lines += [".options reltol=1e-6 abstol=1e-15 vntol=1e-9 method=gear", ".tran 50n %g 0 50n uic" % secs,
               ".control", "run", "wrdata /tmp/vcfout v(%s)" % out, ".endc", ".end"]
     return "\n".join(lines) + "\n"
 
@@ -81,8 +81,14 @@ CASES = [  # mode, cutoff, damp, amplitude, signal Hz
     (2, 800, 0.5, 1.0, 1200), (0, 5000, 0.3, 3.0, 2000), (0, 300, 0.1, 2.0, 280)]
 
 
+def fit(ts, ys, f):
+    a = sum(v * math.cos(2 * math.pi * f * x) for x, v in zip(ts, ys)) * 2 / len(ys)
+    b = sum(v * math.sin(2 * math.pi * f * x) for x, v in zip(ts, ys)) * 2 / len(ys)
+    return math.hypot(a, b), math.atan2(a, b)
+
+
 def main():
-    secs = 0.02
+    secs = 0.05   # long enough for a Q of 50 to settle: the comparison window is the last 20 ms
     worst = -999
     print("%-4s %7s %6s %5s %6s   %s" % ("mode", "cutoff", "damp", "amp", "sig", "error under signal (dB) at fs = 48k / 96k / 192k"))
     for mode, fc, damp, amp, f in CASES:
@@ -92,7 +98,7 @@ def main():
             r = subprocess.run([os.path.join(ROOT, "build", "vcf_dump"), str(fs), str(mode), str(fc), str(damp), str(amp), str(f), str(secs)],
                                capture_output=True, text=True)
             y = [float(l) for l in r.stdout.split()]
-            n0 = len(y) // 2   # the second half: past the start-up
+            n0 = int(len(y) * 0.6)   # past the start-up (a high Q rings for tens of ms)
             x = [k / fs for k in range(n0, len(y))]
             ref = interp(t, v, x)
             e = math.sqrt(sum((a - b) ** 2 for a, b in zip(y[n0:], ref)) / len(ref))

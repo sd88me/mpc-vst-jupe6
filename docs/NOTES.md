@@ -15,8 +15,11 @@ JP-6 Service Notes (module board circuit diagram p.12, VCF detail p.11, circuit 
 
 ## Checked
 - `./build-sdk.sh test` (SDK 1.1, host_sim): 19 PASS. `tests/render.cpp`: finite, no unconverged VCF samples in 8 workloads.
-- `tools/spice/vcf_check.py` (ngspice): error under the signal at 96 kHz: -70 dB (Butterworth) .. -41 dB (hard-driven), **-19 dB near self-oscillation
-  and -29 dB for a 300 Hz resonant, hard-driven case**. The near-oscillation cases are sensitive and are not yet explained: open item.
+- `tools/spice/vcf_check.py` (ngspice, 50 ms, last 40% compared): error under the signal at 96 kHz: -70 dB (Butterworth) .. -41 dB (hard-driven),
+  -12 dB for a hard-driven Q~56 case (-5 / -12 / -38 dB at 48 / 96 / 192 kHz: it converges with rate, so it is discretisation), and
+  -24 dB for a 300 Hz resonant, 2 V case that does **not** change with rate (a model difference, cause not found: open).
+  Small-signal gain and phase at Q~56 (damp 0.05): within 0.7 % of ngspice at 96 kHz, 0.2 % at 192 kHz.
+- Beta ("Jovian-6 Beta", uid Jv6B) staged on the Live III in `/nvme/VST2 Plugins` 2026-12-01, **MPC not restarted**, so it has not been loaded.
 
 ## Assumed (waits on data)
 RA11-RA14 resistor-array values (the 1/62 attenuators), the resonance law, level compensation, the S/H settling, the envelope and LFO
@@ -24,5 +27,8 @@ curves (no firmware dump: built from the manuals' time ranges), VCO tuning sprea
 
 ## Not done
 Stereo/chorus (the JP-6 has none), split/whole key modes and the dual-patch layer, tape and patch memory, Gen1 CPU measurement, device test.
-Skin: the translucent buttons light peach rather than red; some scale numbers touch neighbouring sliders; SDK validator gives Q-Link-rectangle
-warnings (0 errors).
+Skin (fixed 2026-12-01: lit buttons now red, colliding slider scale numbers moved or dropped). The SDK validator's Q-Link warnings remain (0 errors):
+they come from the full-page naming keyboard's keys overlapping each page's rectangles, by design.
+Assumed values that only affect the overload character (the 1/62 attenuators) do not change cutoff: the cutoff law comes from the specified 5 Hz - 30 kHz
+range. Values with no source in the manuals (resonance law, level compensation, tuning spread, S/H settling) were left as they are: inventing numbers
+would not make them less assumed.
