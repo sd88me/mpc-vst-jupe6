@@ -54,6 +54,8 @@ struct Patch {
 	float bendVco = 0.2f, bendVcf = 0;
 	bool bendTo1 = true, bendTo2 = true, bendWide = false;
 	float lfo2Vco = 0.3f, lfo2Vcf = 0, lfo2Rate = 0.5f, lfo2Rise = 0.3f;
+	bool lfo2Trig = false;  // the LFO-2 button
+	float bendLever = 0;    // the on-screen bender, -1 .. 1 (added to MIDI pitch bend)
 	float volume = 0.7f;
 	float masterTune = 0; // cents
 };

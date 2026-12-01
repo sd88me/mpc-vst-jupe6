@@ -26,6 +26,7 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <initializer_list>
 #include <vector>
 
 #if defined(__aarch64__)
@@ -59,7 +60,8 @@ enum ParamIndex {
 	kV1Saw,
 	kV1Pulse,
 	kV1Square,
-	kSync,
+	kSync12,     // SYNC: the two arrow buttons, at most one lit (VCO-1 -> VCO-2, VCO-2 -> VCO-1)
+	kSync21,
 	kVco2Range,
 	kVco2Tune,
 	kV2Tri,
@@ -67,7 +69,8 @@ enum ParamIndex {
 	kV2Pulse,
 	kV2Noise,
 	kMix,
-	kVcfMode,
+	kVcfHpf,     // VCF MODE: HPF, LPF; both lit = BPF; never both dark
+	kVcfLpf,
 	kVcfFreq,
 	kVcfRes,
 	kVcfEnvSrc,
@@ -88,12 +91,17 @@ enum ParamIndex {
 	kE2R,
 	kE2Kf,
 	kGlideTime,
-	kGlide,
-	kArpMode,
+	kGlidePorta, // GLIDE: PORTAMENTO, GLISSANDO, at most one lit
+	kGlideGliss,
+	kArpUp,      // ARPEGGIO: UP, DOWN; both lit = up & down (or down & up, by the order pressed)
+	kArpDown,
 	kArpRange,
 	kArpRate,
 	kArpSync,
-	kAssign,
+	kSolo,       // ASSIGN: SOLO, UNISON (together: solo unison), POLY-1, POLY-2; never all dark
+	kUnison,
+	kPoly1,
+	kPoly2,
 	kDetune,
 	kHold,
 	kBendVco,
@@ -105,6 +113,8 @@ enum ParamIndex {
 	kLfo2Vcf,
 	kLfo2Rate,
 	kLfo2Rise,
+	kLfo2Trig,   // the LFO-2 button (latching here: on = LFO-2 rises in and runs)
+	kBendLever,  // the bender lever on screen (adds to MIDI pitch bend)
 	kVolume,
 	kMasterTune,
 	kQuality,
@@ -119,7 +129,11 @@ constexpr char kKbChars[] = "1234567890QWERTYUIOPASDFGHJKLZXCVBNM-";
 constexpr int kKbCount = int(sizeof kKbChars - 1) + 5;
 constexpr int kLocalEnd = kKbFirst + kKbCount;
 // New parameters are appended after the keyboard (params.lock is append only).
-constexpr int kNumParams = kLocalEnd;
+enum ParamIndex2 {
+	kArpRangeStep = kLocalEnd, // the ARPEGGIO RANGE button: each press steps 1 -> 2 -> 3 -> 4 -> 1 (momentary, local)
+	kNumParamsE
+};
+constexpr int kNumParams = kNumParamsE;
 constexpr bool isSynth(int i) { return i < kFavAdd; }
 constexpr int kFavSlots = 32, kFavNameMax = 20; // the MPC shows 24 characters of a program name; "U01 " takes 4
 constexpr int kNumFactory = 1 + jp6::kNumFactoryPresets; // Init, then the factory bank
@@ -188,7 +202,8 @@ public:
 		onOff("vco1_saw", "VCO-1 Saw", 1);
 		onOff("vco1_pulse", "VCO-1 Pulse", 0);
 		onOff("vco1_square", "VCO-1 Square", 0);
-		addParam(mpc::choiceParam("sync", "Sync", {"Off", "1>2", "2>1"}, 0));
+		onOff("sync_12", "Sync 1>2", 0);
+		onOff("sync_21", "Sync 2>1", 0);
 		// VCO-2
 		addParam(mpc::choiceParam("vco2_range", "VCO-2 Range", rangeNames(true), 25));
 		addParam(mpc::floatParam("vco2_tune", "VCO-2 Tune", -50.0f, 50.0f, 0.0f, "ct", 0));
@@ -198,7 +213,8 @@ public:
 		onOff("vco2_noise", "VCO-2 Noise", 0);
 		// MIXER, VCF, VCA
 		slider("mix", "Mix", 0.0f);
-		addParam(mpc::choiceParam("vcf_mode", "VCF Mode", {"LPF", "BPF", "HPF"}, 0));
+		onOff("vcf_hpf", "VCF HPF", 0);
+		onOff("vcf_lpf", "VCF LPF", 1);
 		slider("vcf_freq", "VCF Freq", 1.0f);
 		slider("vcf_res", "VCF Res", 0.0f);
 		addParam(mpc::choiceParam("vcf_env_src", "VCF Env Source", {"Env-1", "Env-2"}, 1));
@@ -221,12 +237,17 @@ public:
 		slider("env2_kf", "Env-2 Key Follow", 0.0f);
 		// the performance controls: GLIDE, ARPEGGIO, ASSIGN, BENDER, LFO-2
 		slider("glide_time", "Glide Time", 0.3f);
-		addParam(mpc::choiceParam("glide", "Glide", {"Off", "Portamento", "Glissando"}, 0));
-		addParam(mpc::choiceParam("arp_mode", "Arpeggio", {"Off", "Up", "Down", "Up&Down", "Down&Up"}, 0));
+		onOff("glide_porta", "Portamento", 0);
+		onOff("glide_gliss", "Glissando", 0);
+		onOff("arp_up", "Arp Up", 0);
+		onOff("arp_down", "Arp Down", 0);
 		addParam(mpc::choiceParam("arp_range", "Arp Range", {"1", "2", "3", "4"}, 0));
 		slider("arp_rate", "Arp Rate", 0.5f);
 		addParam(mpc::choiceParam("arp_sync", "Arp Sync", {"Free", "1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32"}, 0));
-		addParam(mpc::choiceParam("assign", "Assign", {"Solo", "Unison", "Solo Unison", "Poly-1", "Poly-2"}, 3));
+		onOff("solo", "Solo", 0);
+		onOff("unison", "Unison", 0);
+		onOff("poly1", "Poly-1", 1);
+		onOff("poly2", "Poly-2", 0);
 		slider("detune", "Unison Detune", 0.3f);
 		onOff("hold", "Hold", 0);
 		slider("bend_vco", "Bend VCO", 0.2f);
@@ -238,6 +259,8 @@ public:
 		slider("lfo2_vcf", "LFO-2 VCF", 0.0f);
 		slider("lfo2_rate", "LFO-2 Rate", 0.5f);
 		slider("lfo2_rise", "LFO-2 Rise", 0.3f);
+		onOff("lfo2_trig", "LFO-2", 0);
+		addParam(mpc::floatParam("bend_lever", "Bender", -1.0f, 1.0f, 0.0f, "", 2));
 		slider("volume", "Volume", 0.7f);
 		addParam(mpc::floatParam("master_tune", "Master Tune", -50.0f, 50.0f, 0.0f, "ct", 0));
 		addParam(mpc::choiceParam("quality", "Quality", {"HQ", "Auto", "ECO"}, 1));
@@ -264,6 +287,7 @@ public:
 			}
 			local(mpc::intParam(ids[k].c_str(), names[k].c_str(), 0, 1, 0));
 		}
+		local(mpc::intParam("arp_range_step", "Arp Range Step", 0, 1, 0));
 		addProgram("Init", {});
 		for (int i = 0; i < jp6::kNumFactoryPresets; ++i)
 			addProgram(jp6::kFactoryPresets[i].name, {});
@@ -292,8 +316,12 @@ public:
 	// ---- presets ------------------------------------------------------------------------------------------------------------
 	void parameterChanged(int index, float plain) override
 	{
-		if (index < 0 || index >= kNumParams || isSynth(index) || t_pushing == index)
+		if (index < 0 || index >= kNumParams || t_pushing == index)
 			return;
+		if (isSynth(index)) {
+			buttonRules(index, plain >= 0.5f);
+			return;
+		}
 		localChanged(index, plain);
 	}
 
@@ -482,7 +510,7 @@ private:
 		p.v1Saw = on(kV1Saw);
 		p.v1Pulse = on(kV1Pulse);
 		p.v1Square = on(kV1Square);
-		p.sync = getInt(kSync);
+		p.sync = on(kSync12) ? jp6::kSync1to2 : on(kSync21) ? jp6::kSync2to1 : jp6::kSyncOff;
 		p.vco2Range = getInt(kVco2Range);
 		p.vco2Tune = get(kVco2Tune);
 		p.v2Tri = on(kV2Tri);
@@ -490,7 +518,7 @@ private:
 		p.v2Pulse = on(kV2Pulse);
 		p.v2Noise = on(kV2Noise);
 		p.mix = s(kMix);
-		p.vcfMode = getInt(kVcfMode);
+		p.vcfMode = on(kVcfHpf) && on(kVcfLpf) ? 1 : on(kVcfHpf) ? 2 : 0;
 		p.vcfFreq = s(kVcfFreq);
 		p.vcfRes = s(kVcfRes);
 		p.vcfEnvSrc = getInt(kVcfEnvSrc);
@@ -511,12 +539,13 @@ private:
 		p.e2r = s(kE2R);
 		p.e2kf = s(kE2Kf);
 		p.glideTime = s(kGlideTime);
-		p.glide = getInt(kGlide);
-		p.arpMode = getInt(kArpMode);
+		p.glide = on(kGlideGliss) ? jp6::kGlissando : on(kGlidePorta) ? jp6::kPortamento : jp6::kGlideOff;
+		const bool up = on(kArpUp), down = on(kArpDown);
+		p.arpMode = up && down ? (downFirst_.load() ? jp6::kArpDownUp : jp6::kArpUpDown) : up ? jp6::kArpUp : down ? jp6::kArpDown : jp6::kArpOff;
 		p.arpRange = getInt(kArpRange) + 1;
 		p.arpRate = s(kArpRate);
 		p.arpSync = getInt(kArpSync);
-		p.assign = getInt(kAssign);
+		p.assign = on(kPoly2) ? jp6::kPoly2 : on(kPoly1) ? jp6::kPoly1 : on(kSolo) && on(kUnison) ? jp6::kSoloUnison : on(kSolo) ? jp6::kSolo : on(kUnison) ? jp6::kUnison : jp6::kPoly1;
 		p.detune = s(kDetune);
 		p.hold = on(kHold);
 		p.bendVco = s(kBendVco);
@@ -528,9 +557,52 @@ private:
 		p.lfo2Vcf = s(kLfo2Vcf);
 		p.lfo2Rate = s(kLfo2Rate);
 		p.lfo2Rise = s(kLfo2Rise);
+		p.lfo2Trig = on(kLfo2Trig);
+		p.bendLever = get(kBendLever);
 		p.volume = s(kVolume);
 		p.masterTune = get(kMasterTune);
 		return p;
+	}
+
+	// ---- the panel's button rules ------------------------------------------------------------------------------------------
+	// Groups of toggles that behave as the original's buttons do (owner's manual p.9-12, p.17-18). A rule's corrections are stored
+	// at once (process() reads them) and told to the host by the worker.
+	void setLinked(int i, bool v)
+	{
+		if ((get(i) >= 0.5f) == v)
+			return;
+		values_[size_t(i)]->store(v ? 1.0f : 0.0f, std::memory_order_relaxed);
+		tell_[size_t(i)].store(true);
+	}
+	void buttonRules(int i, bool lit)
+	{
+		auto any = [this](std::initializer_list<int> l) { for (int k : l) if (get(k) >= 0.5f) return true; return false; };
+		switch (i) {
+		case kSync12: if (lit) setLinked(kSync21, false); break;
+		case kSync21: if (lit) setLinked(kSync12, false); break;
+		case kGlidePorta: if (lit) setLinked(kGlideGliss, false); break;
+		case kGlideGliss: if (lit) setLinked(kGlidePorta, false); break;
+		case kVcfHpf: if (!lit && !any({kVcfLpf})) setLinked(kVcfHpf, true); break;   // one of the two stays lit
+		case kVcfLpf: if (!lit && !any({kVcfHpf})) setLinked(kVcfLpf, true); break;
+		case kArpUp: if (lit) downFirst_.store(get(kArpDown) >= 0.5f); break;          // DOWN held first, then UP: down & up
+		case kArpDown: if (lit) downFirst_.store(false); break;
+		case kPoly1: case kPoly2:
+			if (lit) {
+				setLinked(i == kPoly1 ? kPoly2 : kPoly1, false);
+				setLinked(kSolo, false);
+				setLinked(kUnison, false);
+			} else if (!any({kSolo, kUnison, kPoly1, kPoly2}))
+				setLinked(i, true);
+			break;
+		case kSolo: case kUnison:
+			if (lit) {
+				setLinked(kPoly1, false);
+				setLinked(kPoly2, false);
+			} else if (!any({kSolo, kUnison, kPoly1, kPoly2}))
+				setLinked(i, true);
+			break;
+		default: break;
+		}
 	}
 
 	// ---- presets (private) ----------------------------------------------------------------------------------------------------
@@ -540,7 +612,7 @@ private:
 		std::vector<float> values; // kNumParams plain values (only the sound's are used)
 	};
 
-	static bool inPreset(int i) { return isSynth(i) && i != kQuality && i != kVolume && i != kMasterTune; }
+	static bool inPreset(int i) { return isSynth(i) && i != kQuality && i != kVolume && i != kMasterTune && i != kBendLever && i != kLfo2Trig; }
 
 	// Set the sound's values without calling parameterChanged; process() reads them, the worker tells the host.
 	void applyValues(const std::vector<float> &v)
@@ -570,7 +642,13 @@ private:
 	void tickOnce()
 	{
 		const long long now = nowMs();
-		for (int i = kFavAdd; i < kLocalEnd; ++i)
+		for (int i = 0; i < kFavAdd; ++i)   // the button rules' corrections
+			if (tell_[size_t(i)].exchange(false)) {
+				t_pushing = i;
+				notifyHostParameterChanged(i);
+				t_pushing = -1;
+			}
+		for (int i = kFavAdd; i < kNumParams; ++i)
 			if (release_[i].exchange(false)) {
 				held_[i].store(false);
 				pushValue(i, 0.0f);
@@ -748,6 +826,12 @@ private:
 		if (now - lastFire_[index] < 250)
 			return; // the second report of one tap
 		lastFire_[index] = now;
+		if (index == kArpRangeStep) { // ARPEGGIO RANGE: 1 -> 2 -> 3 -> 4 -> 1
+			const int r = (getInt(kArpRange) + 1) % 4;
+			values_[size_t(kArpRange)]->store(param(kArpRange).toNormalised(float(r)), std::memory_order_relaxed);
+			tell_[size_t(kArpRange)].store(true);
+			return;
+		}
 		if (index >= kKbFirst) {
 			if (!kbOpen_.load())
 				return;
@@ -844,6 +928,8 @@ private:
 	std::vector<float> kbValues_; // favMu_: the sound SAVE PRESET took
 	bool kbShift_ = false;
 	std::atomic<bool> held_[kNumParams] = {};
+	std::atomic<bool> tell_[kNumParams] = {};
+	std::atomic<bool> downFirst_{false};
 	std::atomic<bool> release_[kNumParams] = {};
 	long long lastFire_[kNumParams] = {0};
 	std::thread worker_;

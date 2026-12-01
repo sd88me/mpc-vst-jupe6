@@ -582,10 +582,11 @@ private:
 		const double dt = double(m_scanLen) / m_fs;
 		// LFO-2 (the bender's MOD, here the mod wheel): RISE 50 ms - 1 s to full (manual p.38)
 		const double rise = 0.05 * std::exp(p.lfo2Rise * std::log(20.0));
-		if (m_wheel > m_lfo2Amp)
-			m_lfo2Amp = std::min(m_wheel, m_lfo2Amp + dt / rise);
+		const double want2 = p.lfo2Trig ? 1.0 : m_wheel; // the LFO-2 button, or the mod wheel as the lever's push
+		if (want2 > m_lfo2Amp)
+			m_lfo2Amp = std::min(want2, m_lfo2Amp + dt / rise);
 		else
-			m_lfo2Amp = m_wheel;
+			m_lfo2Amp = want2;
 		for (int v = 0; v < kVoices; ++v) {
 			VoiceState &s = m_vs[v];
 			if (!s.awake)
@@ -691,8 +692,9 @@ private:
 		m_lfo2Ph -= std::floor(m_lfo2Ph);
 		const double lfo2 = std::sin(2 * M_PI * m_lfo2Ph) * m_lfo2Amp;
 		// BENDER: VCO +-1 octave (WIDE: more than 3), VCF +-5 octaves; LFO-2: VCO 100 cents, VCF 4 octaves
-		const double bendOct = m_bend * p.bendVco * (p.bendWide ? 3.5 : 1.0) + lfo2 * p.lfo2Vco * (100.0 / 1200.0);
-		const double cutMod = m_bend * p.bendVcf * 5.0 + lfo2 * p.lfo2Vcf * 4.0;
+		const double bend = std::clamp(m_bend + p.bendLever, -1.0, 1.0);
+		const double bendOct = bend * p.bendVco * (p.bendWide ? 3.5 : 1.0) + lfo2 * p.lfo2Vco * (100.0 / 1200.0);
+		const double cutMod = bend * p.bendVcf * 5.0 + lfo2 * p.lfo2Vcf * 4.0;
 		// the master VCA (uPC1252H2, common to a module board): ENV-2 LEVEL over 60 dB, VCA LFO
 		const double lvl = p.vcaLevel <= 0 ? 0 : std::exp((p.vcaLevel - 1) * 60.0 / 20.0 * 2.302585093);
 		const double master = lvl * (1 - p.vcaLfo * 0.5 * (1 - lfo)) * m_outGain * p.volume * p.volume; // VOLUME: an audio taper
@@ -742,6 +744,7 @@ private:
 			cv.damp = damp;
 			cv.vca = std::max(0.0, s.vca);
 			Voice &vo = m_voices[v];
+			vo.setControl(cv);
 			for (int k = 0; k < m_os; ++k)
 				acc[k] += float(vo.tick(cv, w));
 		}

@@ -64,6 +64,7 @@ public:
 		for (auto &s : m_s)
 			s = Section();
 		m_stats = VcfStats();
+		m_lastIabc = -1;
 	}
 	void setMode(int m) { m_mode = m; }
 
@@ -72,23 +73,38 @@ public:
 	// Butterworth, 0 = the edge of oscillation; slightly negative self-oscillates). Returns the selected output.
 	double tick(double in, double iAbc, double damp)
 	{
-		++m_stats.samples;
-		// The integrator gain k = g_m / C in 1/s per volt of the summer's output: g_m = I_ABC atten / 2 V_T times the
-		// output-current gain; prewarped so the poles sit where the circuit's do at any rate (bilinear warp).
+		setControl(iAbc, damp);
+		return tick(in);
+	}
+
+	// The control side, once per change (the voice calls it once per host sample; the oversampled ticks share it): the integrator
+	// gain k = g_m / C in 1/s per volt of the summer's output (g_m = I_ABC atten / 2 V_T times the output-current gain), prewarped so
+	// the poles sit where the circuit's do at any rate (bilinear warp); and the level compensation.
+	void setControl(double iAbc, double damp)
+	{
+		if (iAbc == m_lastIabc && damp == m_damp)
+			return;
+		m_lastIabc = iAbc;
+		m_damp = damp;
 		const double gain = otaGain(iAbc);
 		double w = iAbc * gain * kAtten / (2 * kVt * kC);
 		const double wMax = 0.45 * 2 * M_PI * m_fs;
 		if (w > wMax)
 			w = wMax;
-		const double wd = w * fastTanOverX(w * 0.5 * m_t);
-		// Level compensation (Service Notes p.3b: "compensation means for level and prevention against peak clips"):
-		// each section's input falls with its damping, to half at the edge of oscillation (assumed law, docs/circuit.md 4.5)
-		const double comp = 0.5 * (1 + std::clamp(damp / 1.414, 0.0, 1.0));
-		double y1 = solveSection(m_s[0], in * comp, wd, damp, m_mode == kLpf ? 0 : 1);
+		m_wd = w * fastTanOverX(w * 0.5 * m_t);
+		// Level compensation (Service Notes p.3b: "compensation means for level and prevention against peak clips"): each section's
+		// input falls with its damping, to half at the edge of oscillation (assumed law, docs/circuit.md 4.5)
+		m_comp = 0.5 * (1 + std::clamp(damp / 1.414, 0.0, 1.0));
+	}
+
+	// One sample with the last setControl().
+	double tick(double in)
+	{
+		++m_stats.samples;
+		const double y1 = solveSection(m_s[0], in * m_comp, m_wd, m_damp, m_mode == kLpf ? 0 : 1);
 		// section 2's input: the diode pair against peak clipping (D10A, D11A) through RA12A
-		double y2in = diodeLimit(y1) * comp;
-		double y2 = solveSection(m_s[1], y2in, wd, damp, m_mode == kHpf ? 1 : 0);
-		return y2;
+		const double y2in = diodeLimit(y1) * m_comp;
+		return solveSection(m_s[1], y2in, m_wd, m_damp, m_mode == kHpf ? 1 : 0);
 	}
 
 	const VcfStats &stats() const { return m_stats; }
@@ -140,10 +156,19 @@ private:
 		dy = 1 - t * t;
 	}
 	// tanh(x) and its slope for the OTA's input pair (x = atten v / 2 V_T)
+	// tanh by Lambert's continued fraction to the 7th / 6th order: within 2e-8 for |x| < 2, 3e-6 at 3.5, 1e-4 near 4.97, where it
+	// reaches 1 and is held there. One division instead of an exponential; its error against fastTanh is checked by renders.
+	static inline double tanhCf(double x)
+	{
+		if (x > 4.97) return 1.0;
+		if (x < -4.97) return -1.0;
+		const double x2 = x * x;
+		return x * (135135 + x2 * (17325 + x2 * (378 + x2))) / (135135 + x2 * (62370 + x2 * (3150 + x2 * 28)));
+	}
 	static inline void otaTanh(double v, double atten, double &t, double &dt)
 	{
 		const double x = atten * v / (2 * kVt);
-		t = fastTanh(x);
+		t = tanhCf(x);
 		dt = (1 - t * t) * atten / (2 * kVt);
 	}
 
@@ -184,7 +209,11 @@ private:
 		const double si = 2 * kVt / kAtten;
 		double t1, dt1, t2, dt2;
 		otaTanh(hp, kAtten, t1, dt1);
-		otaTanh(bp, kAtten, t2, dt2);
+		if (kAtten == kAttenQ) { // the damping cell and the second integrator see the same voltage: one tanh
+			t2 = tq;
+			dt2 = dtq;
+		} else
+			otaTanh(bp, kAtten, t2, dt2);
 		double m0, dm0t, dm0c, m1, dm1t, dm1c;
 		mirror(t1, c[0], m0, dm0t, dm0c);
 		mirror(t2, c[1], m1, dm1t, dm1c);
@@ -229,9 +258,10 @@ private:
 			++m_stats.iterations;
 			c[0] -= std::clamp(d0, -1.0, 1.0); // damped: never more than a volt a step
 			c[1] -= std::clamp(d1, -1.0, 1.0);
-			// Converged when the correction is under 10 uV: Newton's next one would be of order its square. The
-			// slopes are carried to the corrected point along the Jacobian (exact to that order too).
-			if (std::fabs(d0) < 1e-5 && std::fabs(d1) < 1e-5) {
+			// Converged when the correction is under 100 uV: Newton converges quadratically, so what is left after it is of order
+			// its square times the curvature (under 1e-7 V here). The slopes are carried to the corrected point along the Jacobian
+			// (exact to that order too).
+			if (std::fabs(d0) < 1e-4 && std::fabs(d1) < 1e-4) {
 				f[0] -= J[0][0] * d0 + J[0][1] * d1;
 				f[1] -= J[1][0] * d0 + J[1][1] * d1;
 				ok = true;
@@ -326,6 +356,7 @@ private:
 
 	double m_fs = 96000, m_t = 1 / 96000.0;
 	int m_mode = kLpf;
+	double m_lastIabc = -1, m_damp = 1.414, m_wd = 0, m_comp = 1;
 	Section m_s[2];
 	VcfStats m_stats;
 };

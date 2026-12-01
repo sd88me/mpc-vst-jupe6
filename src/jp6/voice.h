@@ -65,6 +65,9 @@ public:
 		m_sync1 = m_sync2 = -1;
 	}
 
+	// The VCF's control side, once per host sample (before the oversampled ticks).
+	void setControl(const VoiceCv &cv) { m_vcf.setControl(cv.iAbc, cv.damp); }
+
 	// One voice-rate sample.
 	inline double tick(const VoiceCv &cv, const VoiceWaves &w)
 	{
@@ -93,7 +96,7 @@ public:
 		// MIXER: the BA662 pair, I_ABC in proportion to the MIX CV and its complement
 		const double mixed = kMixOut * ((1.0 - cv.mix) * fastTanh(kMixDrive * s1) + cv.mix * fastTanh(kMixDrive * s2));
 		m_vcf.setMode(w.vcfMode);
-		const double y = m_vcf.tick(mixed, cv.iAbc, cv.damp);
+		const double y = m_vcf.tick(mixed);
 		// 1st VCA (CEM3360, linear control), output coupling
 		const double v = y * cv.vca;
 		const double hp = v - m_dcX + m_dcA * m_dcY;

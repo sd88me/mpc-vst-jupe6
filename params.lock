@@ -1,4 +1,4 @@
-# Frozen parameter order (index = VST parameter = skin binding). Append only.
+# Frozen parameter order (index = VST parameter = skin binding). Append only once released (0.1.0 betas may still reorder).
 lfo1_rate
 lfo1_delay
 lfo1_wave
@@ -16,7 +16,8 @@ vco1_tri
 vco1_saw
 vco1_pulse
 vco1_square
-sync
+sync_12
+sync_21
 vco2_range
 vco2_tune
 vco2_tri
@@ -24,7 +25,8 @@ vco2_saw
 vco2_pulse
 vco2_noise
 mix
-vcf_mode
+vcf_hpf
+vcf_lpf
 vcf_freq
 vcf_res
 vcf_env_src
@@ -45,12 +47,17 @@ env2_s
 env2_r
 env2_kf
 glide_time
-glide
-arp_mode
+glide_porta
+glide_gliss
+arp_up
+arp_down
 arp_range
 arp_rate
 arp_sync
-assign
+solo
+unison
+poly1
+poly2
 detune
 hold
 bend_vco
@@ -62,6 +69,8 @@ lfo2_vco
 lfo2_vcf
 lfo2_rate
 lfo2_rise
+lfo2_trig
+bend_lever
 volume
 master_tune
 quality
@@ -111,3 +120,4 @@ kb_bksp
 kb_shift
 kb_cancel
 kb_save
+arp_range_step
