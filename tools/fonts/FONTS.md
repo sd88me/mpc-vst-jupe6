@@ -1,15 +1,10 @@
 # Fonts
 
-The skin's lettering is baked into its pictures (`skins/`), so the plugin needs no font files. Redrawing the skin
-(`tools/make_tui.py`, which `build-sdk.sh` runs when it can) needs these two, which are **not in this repository**:
+- `LiberationSans-Bold.ttf` (SIL OFL, `OFL-LiberationSans.txt`): the panel's legends, a neo-grotesque with Arial / Helvetica metrics,
+  as Roland's early-1980s panels were labelled.
+- `TitilliumWeb-*.ttf` (SIL OFL, `OFL.txt`): the live value labels (drawn by the MPC) and the preview.
+- `Earth_Normal.ttf`: the wordmark, a wide geometric face of the kind 1980s Roland model titles used (Earth, Microgramma). Licensed, so
+  **not in the repository**: put your own copy here to redraw the skin; without it `tools/make_tui.py` stops and the committed `skins/`
+  are used.
 
-- `Univers_53_Extended_Regular.otf`: the panel lettering, emboldened by a stroke and fitted to Lemus's measured legend
-  widths. Univers is a Linotype typeface: use a copy you are licensed to use.
-- `Earth_Normal.ttf`: the MONO-101 wordmark.
-
-Put them here, in `tools/fonts/`. Without them `build-sdk.sh` uses the committed `skins/` as they are.
-
-In the repository, under the SIL Open Font License (`OFL.txt`, `OFL-LiberationSans.txt`):
-
-- `TitilliumWeb-*.ttf`: the face the MPC draws value readouts in (the previews use it).
-- `LiberationSans-Bold.ttf`: Helvetica-metric fallback.
+No maker's logo is drawn: the Roland logo (Univers 53 based) and the original model name are trademarks.
