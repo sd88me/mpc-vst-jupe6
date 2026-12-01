@@ -17,9 +17,13 @@ JP-6 Service Notes (module board circuit diagram p.12, VCF detail p.11, circuit 
 - `./build-sdk.sh test` (SDK 1.1, host_sim): 19 PASS. `tests/render.cpp`: finite, no unconverged VCF samples in 8 workloads.
 - `tools/spice/vcf_check.py` (ngspice, 50 ms, last 40% compared): error under the signal at 96 kHz: -70 dB (Butterworth) .. -41 dB (hard-driven),
   -12 dB for a hard-driven Q~56 case (-5 / -12 / -38 dB at 48 / 96 / 192 kHz: it converges with rate, so it is discretisation), and
-  -24 dB for a 300 Hz resonant, 2 V case that does **not** change with rate (a model difference, cause not found: open).
+  -24 dB for a 300 Hz resonant, 2 V case that does not change with rate. Explained 2026-12-02 (`tools/spice/vcf_harmonics.py`): harmonics 1-15
+  of the steady state agree with ngspice to about -50 dB (fundamental within 0.1 %); the time-domain error falls as the window moves later
+  (-25 / -29 / -31.5 dB from 30 / 64 / 85 ms), so what is left is the slowly decaying start-up ring at the filter's own 300 Hz, whose phase
+  drifts slightly over many high-Q cycles. Not a model difference.
   Small-signal gain and phase at Q~56 (damp 0.05): within 0.7 % of ngspice at 96 kHz, 0.2 % at 192 kHz.
-- Beta ("Jovian-6 Beta", uid Jv6B) staged on the Live III in `/nvme/VST2 Plugins` 2026-12-01, **MPC not restarted**, so it has not been loaded.
+- Beta ("Jovian-6 Beta", uid Jv6B): the first skin's build installed on the Live III and MPC restarted 2026-12-01 (the user played it). The
+  redesigned skin and button rules (2026-12-02) are built and host-tested but **not yet on the device** (the Live III was offline).
 
 ## CPU (Live III, `tests/bench_device.cpp` pinned with taskset, 48 kHz, 128-sample blocks, MPC running alongside; 2026-12-01)
 | | A76 (core 5) mean / worst block | A55 (core 1) mean |
