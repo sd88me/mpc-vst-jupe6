@@ -15,6 +15,8 @@
 
 #include "jp6/engine.h"
 #include "jp6/presets_factory.h"
+#include <dirent.h>
+#include <strings.h>
 #include <sys/stat.h>
 #include <ctime>
 
@@ -321,6 +323,17 @@ public:
 		if (index < 0 || index >= kNumParams || t_pushing == index)
 			return;
 		if (isSynth(index)) {
+			if (index == kBendLever) { // released: the MPC resets it to its minimum (value -1) in one step from wherever it was
+				const float prev = bendPrev_.exchange(plain);
+				if (plain <= -0.999f && prev > -0.76f)
+					snapBend_.store(true);
+			}
+			if (index == kLfo2Trig) { // debug: what the host sends for the LFO-2 trigger
+				if (FILE *f = std::fopen("/tmp/jupe-dbg.log", "a")) {
+					std::fprintf(f, "%lld lfo2_trig=%g\n", nowMs(), double(plain));
+					std::fclose(f);
+				}
+			}
 			if (!loading_.load())
 				buttonRules(index, plain >= 0.5f);
 			return;
@@ -615,6 +628,7 @@ private:
 		bool used = false;
 		std::string name;
 		std::vector<float> values; // kNumParams plain values (only the sound's are used)
+		std::string path;          // the user preset file (.xpl) it came from
 	};
 
 	static bool inPreset(int i) { return isSynth(i) && i != kQuality && i != kVolume && i != kMasterTune && i != kBendLever && i != kLfo2Trig; }
@@ -672,9 +686,19 @@ private:
 		if (!kbOpen_.load() && get(kKbOpen) >= 0.5f && now - stateAt_.load() > 500)
 			kbDirty_.store(true);
 		if (favDirty_.exchange(false)) { // new names in the PRESET menu
-			saveFavs();
 			writeQueuedXpl();
+			scanUser(true);
+			lastScan_ = now;
 			wantDisplay_.store(true);
+		}
+		if (now - lastScan_ >= 3000) { // a preset saved with the MPC's own save icon
+			lastScan_ = now;
+			if (scanUser(false))
+				wantDisplay_.store(true);
+		}
+		if (snapBend_.exchange(false)) { // the bender was let go: the MPC puts it back at its minimum; the lever springs to the middle
+			pushValue(kBendLever, 0.0f);
+			bendPrev_.store(0.0f);
 		}
 		// the keyboard opened or closed, or the typed name changed. Held for half a second after a state load: the host reads
 		// the restored values back then (host_sim's round trip), and a name redraw then would look like a lost value.
@@ -692,65 +716,171 @@ private:
 		}
 	}
 
-	// jovian6-presets.txt: "JOV6P1", then one line per used slot: "<slot>\t<name>\t<id>=<value> ..." (plain text, by parameter id).
-	void loadFavs() // stdio, not iostreams: libc++'s locale statics would outlive the library at dlclose
+	// The PRESET picker's U01 .. U32 are the user's preset files: <drive>/MPC Documents/Plugin Presets/Instruments/<plugin folder>/*.xpl.
+	// The MPC's own save icon and this plugin's SAVE both write there. Sorted by name; read here, rescanned when the folder changes.
+	static std::string readAll(const std::string &path)
 	{
-		std::lock_guard<std::mutex> g(favMu_);
-		favs_.assign(kFavSlots, Fav());
-		FILE *f = std::fopen(favFile_.c_str(), "r");
-		char line[2048];
-		if (f && std::fgets(line, sizeof line, f) && std::strncmp(line, "JOV6P1", 6) == 0)
-			while (std::fgets(line, sizeof line, f)) {
-				line[std::strcspn(line, "\r\n")] = 0;
-				char *t1 = std::strchr(line, '\t');
-				char *t2 = t1 ? std::strchr(t1 + 1, '\t') : nullptr;
-				const int slot = std::atoi(line) - 1;
-				if (!t2 || slot < 0 || slot >= kFavSlots)
-					continue;
-				*t2 = 0;
-				Fav v;
-				v.name.assign(t1 + 1, std::min(std::strlen(t1 + 1), size_t(kFavNameMax)));
-				v.values = defaults_;
-				parseValues(t2 + 1, v.values);
-				v.used = true;
-				favs_[size_t(slot)] = v;
-			}
-		if (f)
+		std::string out;
+		if (FILE *f = std::fopen(path.c_str(), "rb")) {
+			char b[4096];
+			size_t n;
+			while ((n = std::fread(b, 1, sizeof b, f)) > 0 && out.size() < (1u << 20))
+				out.append(b, n);
 			std::fclose(f);
-		for (int i = 0; i < kFavSlots; ++i)
-			nameProgram(i);
+		}
+		return out;
 	}
 
-	void saveFavs() // worker thread: a snapshot under the lock, then the file (.tmp + rename)
+	static std::vector<uint8_t> decodeBase64(const std::string &t)
 	{
-		std::vector<Fav> snap;
+		std::vector<uint8_t> o;
+		uint32_t acc = 0;
+		int bits = 0;
+		for (char c : t) {
+			int v;
+			if (c >= 'A' && c <= 'Z') v = c - 'A';
+			else if (c >= 'a' && c <= 'z') v = c - 'a' + 26;
+			else if (c >= '0' && c <= '9') v = c - '0' + 52;
+			else if (c == '+') v = 62;
+			else if (c == '/') v = 63;
+			else continue;
+			acc = (acc << 6) | uint32_t(v);
+			bits += 6;
+			if (bits >= 8) {
+				bits -= 8;
+				o.push_back(uint8_t(acc >> bits));
+				acc &= (1u << bits) - 1;
+			}
+		}
+		return o;
+	}
+
+	// JUCE's own base 64 (what the MPC writes in <state>): "<size>.<data>", six bits at a time, low bits first.
+	static std::vector<uint8_t> decodeJuceBase64(const std::string &t)
+	{
+		static const char *chars = ".ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+";
+		const size_t dot = t.find('.');
+		if (dot == std::string::npos)
+			return {};
+		const size_t size = size_t(std::atoi(t.c_str()));
+		if (size == 0 || size > (1u << 20))
+			return {};
+		std::vector<uint8_t> o(size, 0);
+		size_t k = 0;
+		for (size_t i = dot + 1; i < t.size(); ++i, ++k) {
+			const char *c = std::strchr(chars, t[i]);
+			if (!c || !*c)
+				continue;
+			const int v = int(c - chars);
+			for (int b = 0; b < 6; ++b) {
+				const size_t pos = k * 6 + size_t(b);
+				if ((pos >> 3) < size && ((v >> b) & 1))
+					o[pos >> 3] |= uint8_t(1u << (pos & 7));
+			}
+		}
+		return o;
+	}
+
+	static std::string between(const std::string &t, const char *open, const char *close)
+	{
+		const size_t a = t.find(open);
+		if (a == std::string::npos)
+			return "";
+		const size_t b = t.find(close, a + std::strlen(open));
+		return b == std::string::npos ? "" : t.substr(a + std::strlen(open), b - a - std::strlen(open));
+	}
+
+	bool parseXpl(const std::string &path, std::vector<float> &vals)
+	{
+		const std::string text = readAll(path);
+		std::vector<uint8_t> bank;
+		const std::string s64 = between(text, "<state64>", "</state64>"), sj = between(text, "<state>", "</state>");
+		if (!s64.empty())
+			bank = decodeBase64(s64);
+		else if (!sj.empty())
+			bank = decodeJuceBase64(sj);
+		if (bank.size() < 160 + 12 || std::memcmp(bank.data(), "CcnK", 4) != 0 || std::memcmp(bank.data() + 8, "FBCh", 4) != 0)
+			return false;
+		const uint8_t *c = bank.data() + 160;
+		const size_t n = bank.size() - 160;
+		if (n < 12 || std::memcmp(c, "MPCP", 4) != 0)
+			return false;
+		auto u32 = [&](size_t at) { return uint32_t(c[at]) | uint32_t(c[at + 1]) << 8 | uint32_t(c[at + 2]) << 16 | uint32_t(c[at + 3]) << 24; };
+		const uint32_t version = u32(4), count = u32(8);
+		size_t pos = 12;
+		vals = defaults_;
+		for (uint32_t k = 0; k < count; ++k) {
+			if (pos + 1 > n)
+				return false;
+			const size_t idLen = c[pos++];
+			const size_t step = 4 + (version >= 2 ? 4 : 0);
+			if (pos + idLen + step > n)
+				return false;
+			const std::string id(reinterpret_cast<const char *>(c + pos), idLen);
+			pos += idLen;
+			float plain;
+			const uint32_t raw = u32(pos);
+			std::memcpy(&plain, &raw, 4);
+			pos += step;
+			for (int i = 0; i < kNumParams; ++i)
+				if (inPreset(i) && id == param(i).id)
+					vals[size_t(i)] = std::min(std::max(plain, param(i).min), param(i).max);
+		}
+		return true;
+	}
+
+	bool scanUser(bool force) // true when the list of user presets changed
+	{
+		const std::string dir = userPresetDir();
+		std::vector<std::string> files;
+		if (!dir.empty())
+			if (DIR *d = ::opendir(dir.c_str())) {
+				while (dirent *e = ::readdir(d)) {
+					const std::string n = e->d_name;
+					if (n.size() > 4 && ::strcasecmp(n.c_str() + n.size() - 4, ".xpl") == 0)
+						files.push_back(n);
+				}
+				::closedir(d);
+			}
+		std::sort(files.begin(), files.end(), [](const std::string &a, const std::string &b) { return ::strcasecmp(a.c_str(), b.c_str()) < 0; });
+		std::string sig;
+		for (const std::string &n : files) {
+			struct stat st;
+			if (::stat((dir + "/" + n).c_str(), &st) == 0)
+				sig += n + ":" + std::to_string((long long)st.st_size) + ":" + std::to_string((long long)st.st_mtime) + "|";
+		}
+		if (!force && sig == userSig_)
+			return false;
+		userSig_ = sig;
+		std::vector<Fav> next(kFavSlots);
+		int slot = 0;
+		for (const std::string &n : files) {
+			if (slot >= kFavSlots)
+				break;
+			Fav v;
+			v.path = dir + "/" + n;
+			if (!parseXpl(v.path, v.values))
+				continue;
+			v.name = n.substr(0, n.size() - 4);
+			if (v.name.size() > size_t(kFavNameMax))
+				v.name.resize(size_t(kFavNameMax));
+			v.used = true;
+			next[size_t(slot++)] = v;
+		}
+		std::lock_guard<std::mutex> g(favMu_);
+		favs_ = next;
+		for (int i = 0; i < kFavSlots; ++i)
+			nameProgram(i);
+		return true;
+	}
+
+	void loadFavs()
+	{
 		{
 			std::lock_guard<std::mutex> g(favMu_);
-			snap = favs_;
+			favs_.assign(kFavSlots, Fav());
 		}
-		const std::string tmp = favFile_ + ".tmp";
-		FILE *f = std::fopen(tmp.c_str(), "w");
-		if (!f)
-			return;
-		bool ok = std::fputs("JOV6P1\n", f) >= 0;
-		for (int s = 0; s < int(snap.size()); ++s) {
-			if (!snap[size_t(s)].used)
-				continue;
-			ok = ok && std::fprintf(f, "%d\t%s\t", s + 1, snap[size_t(s)].name.c_str()) > 0;
-			bool first = true;
-			for (int i = 0; i < kNumParams; ++i) {
-				if (!inPreset(i))
-					continue;
-				ok = ok && std::fprintf(f, "%s%s=%.6g", first ? "" : " ", param(i).id.c_str(), double(snap[size_t(s)].values[size_t(i)])) > 0;
-				first = false;
-			}
-			ok = ok && std::fputc('\n', f) != EOF;
-		}
-		ok = (std::fclose(f) == 0) && ok;
-		if (ok)
-			std::rename(tmp.c_str(), favFile_.c_str());
-		else
-			std::remove(tmp.c_str());
+		scanUser(true);
 	}
 
 	// ---- the MPC's preset browser: SAVE also writes <drive>/MPC Documents/Plugin Presets/Instruments/<plugin folder>/<name>.xpl,
@@ -862,10 +992,9 @@ private:
 			when, xmlText(info().name).c_str(), xmlText(info().vendor).c_str(), ver, xmlText(mpc::detail::libraryPath()).c_str(), uid,
 			xmlText(name).c_str(), b64(bank).c_str()) > 0;
 		const bool closed = std::fclose(f) == 0;
-		if (ok && closed) {
+		if (ok && closed)
 			std::rename(tmp.c_str(), path.c_str());
-			lastXpl_ = path;
-		} else
+		else
 			std::remove(tmp.c_str());
 	}
 
@@ -876,12 +1005,15 @@ private:
 			std::lock_guard<std::mutex> g(favMu_);
 			q.swap(xplQueue_);
 		}
+		std::vector<std::string> del;
+		{
+			std::lock_guard<std::mutex> g(favMu_);
+			del.swap(xplDelete_);
+		}
 		for (auto &e : q)
 			writeXpl(e.first, e.second);
-		if (xplDelete_.exchange(false) && !lastXpl_.empty()) {
-			std::remove(lastXpl_.c_str()); // DELETE: the preset saved last
-			lastXpl_.clear();
-		}
+		for (auto &f : del)
+			std::remove(f.c_str());
 	}
 
 	// "id=value ..." (plain values) into v; unknown ids are skipped. Modifies text.
@@ -1005,57 +1137,36 @@ private:
 			kbDirty_.store(true);
 			return;
 		}
-		if (index == kFavDel) { // the preset file saved last, and the program slot that is picked now
-			xplDelete_.store(true);
-			favDirty_.store(true);
+		if (index == kFavDel) { // the user preset that is picked now: its file goes
 			const int slot = currentProgram_ - kNumFactory;
 			if (slot < 0 || slot >= kFavSlots)
 				return;
-			bool had;
-			{
-				std::lock_guard<std::mutex> g(favMu_);
-				had = favs_[size_t(slot)].used;
-				if (had) {
-					favs_[size_t(slot)] = Fav();
-					nameProgram(slot);
-				}
-			}
-			if (had)
+			std::lock_guard<std::mutex> g(favMu_);
+			if (favs_[size_t(slot)].used) {
+				xplDelete_.push_back(favs_[size_t(slot)].path);
 				favDirty_.store(true);
+			}
 		}
 	}
 
 	void saveTyped()
 	{
-		Fav v;
+		std::string name;
+		std::vector<float> vals;
 		{
 			std::lock_guard<std::mutex> g(favMu_);
-			v.values = kbValues_;
-			v.name = kbName_;
+			vals = kbValues_;
+			name = kbName_;
 		}
-		while (!v.name.empty() && v.name.back() == ' ')
-			v.name.pop_back();
-		if (v.name.empty())
-			v.name = "User";
-		v.used = true;
+		while (!name.empty() && name.back() == ' ')
+			name.pop_back();
+		if (name.empty())
+			name = "User";
 		closeKeyboard();
-		int slot = -1;
 		{
 			std::lock_guard<std::mutex> g(favMu_);
-			for (int i = 0; i < kFavSlots && slot < 0; ++i)
-				if (!favs_[size_t(i)].used)
-					slot = i;
-			if (slot >= 0) {
-				favs_[size_t(slot)] = v;
-				nameProgram(slot);
-			}
-			xplQueue_.push_back({v.name, v.values}); // the MPC's own preset browser takes it as a file
+			xplQueue_.push_back({name, vals}); // the worker writes the file, then the PRESET picker re-reads the folder
 		}
-		if (slot < 0) {
-			favDirty_.store(true); // all 32 program slots used: the file is still written
-			return;
-		}
-		currentProgram_ = kNumFactory + slot; // the new preset is the picked one
 		favDirty_.store(true);
 	}
 
@@ -1066,8 +1177,11 @@ private:
 	std::vector<Fav> favs_;
 	std::atomic<bool> favDirty_{false}, tellAll_{false}, wantDisplay_{false};
 	std::vector<std::pair<std::string, std::vector<float>>> xplQueue_; // favMu_: presets to write as MPC preset files
-	std::atomic<bool> xplDelete_{false};
-	std::string lastXpl_; // the preset file written last (worker thread)
+	std::vector<std::string> xplDelete_; // favMu_: files to delete
+	std::string userSig_; // worker thread: the user preset folder as last read
+	long long lastScan_ = 0;
+	std::atomic<float> bendPrev_{0.0f};
+	std::atomic<bool> snapBend_{false};
 	std::atomic<bool> kbOpen_{false}, kbDirty_{false};
 	std::string kbName_;          // favMu_: the name being typed
 	std::vector<float> kbValues_; // favMu_: the sound SAVE PRESET took
