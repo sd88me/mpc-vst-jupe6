@@ -142,12 +142,12 @@ def page_plate(pg):
 
 # ------------------------------------------------------------------------------------------------ parts
 def slider_cap():
-    """The slider cap: a light grey block with rounded edges, a cross groove at the middle and an orange mark either side of it."""
+    """The slider cap: a light grey block with rounded edges and an orange mark running in from each side edge."""
     w, h = L["cap"]
     o = box("cap", w / 100.0, h / 100.0, 0.16, (0, 0, 0.08), M_CAP); bevel(o, 0.022, 4); smooth(o, 30)
-    box("groove", w / 100.0 * 0.30, 0.016, 0.012, (0, 0, 0.162), M_HOLE)
-    for sx in (-1, 1):   # the orange marks: short, at each end of the cap's top (as the photos show)
-        box("mark", 0.10, 0.026, 0.008, (sx * (w / 200.0 - 0.085), 0, 0.163), M_ORANGE)
+    for sx in (-1, 1):   # the orange marks run from each side edge in (the photos: no centre groove, the marks reach the edges)
+        ml = w / 100.0 * 0.30
+        box("mark", ml, 0.030, 0.008, (sx * (w / 200.0 - ml / 2 - 0.004), 0, 0.163), M_ORANGE)
     # the cap's stem in the slot (just a dark shadow under it)
     return o
 
@@ -229,8 +229,9 @@ def button(style, lit):
     dz = -0.015 if lit else 0.0
     if lit:
         o.location.z += dz
-    box("ledbz", lw_ + 0.04, lh_ + 0.035, 0.012, (0, ly, 0.158 + dz), M_BEZ)
-    box("led", lw_, lh_, 0.012, (0, ly, 0.162 + dz), led_mat(lit))
+    if style != "white_w":   # the wide LFO-2 trigger has no lamp
+        box("ledbz", lw_ + 0.04, lh_ + 0.035, 0.012, (0, ly, 0.158 + dz), M_BEZ)
+        box("led", lw_, lh_, 0.012, (0, ly, 0.162 + dz), led_mat(lit))
     return o
 
 

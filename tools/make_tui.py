@@ -33,9 +33,7 @@ LOCK = [l.strip() for l in open(os.path.join(ROOT, "params.lock")) if l.strip() 
 W, H = 1280, 628            # the plugin's content area
 S = 2                       # the ink is drawn at 2x
 FONT = os.path.join(FONTS, "LiberationSans-Bold.ttf")
-LOGO_FONT = os.path.join(FONTS, "Earth_Normal.ttf")      # licensed, not in the repository (tools/fonts/FONTS.md)
-if not os.path.exists(LOGO_FONT):
-    sys.exit("make_tui.py: %s is missing (tools/fonts/FONTS.md); the committed skins/ are already drawn" % LOGO_FONT)   # the panel's legends are a grotesque; Liberation Sans (OFL) is the nearest free face
+LOGO_FONT = os.path.join(FONTS, "BigShouldersDisplay[wght].ttf")      # the wordmark: a heavy condensed face (OFL, SD88ME's own)
 LABEL_FONT = "Titillium Web"
 GESTURE = "Instant"
 INK = (236, 236, 232)
@@ -97,13 +95,13 @@ class Ink:
         self.d.line([(x * S, y * S) for x, y in pts], fill=colour, width=max(1, int(round(w * S))), joint="curve")
 
     def brand(self, svg, cx, cy, h, alpha=0.5):
-        """A brand piece (tools/brand/*.svg, cream) printed faint, h px tall, centred on (cx, cy)."""
+        """A brand piece (tools/brand/*.svg, cream) printed faint, h px tall (its own aspect), centred on (cx, cy)."""
         import cairosvg, io
-        px = int(h * S)
-        png = cairosvg.svg2png(url=os.path.join(ROOT, "tools", "brand", svg), output_width=px * 2, output_height=px * 2)
-        im = Image.open(io.BytesIO(png)).convert("RGBA").resize((px, px), Image.LANCZOS)
+        png = cairosvg.svg2png(url=os.path.join(ROOT, "tools", "brand", svg), output_height=int(h * S * 2))
+        im = Image.open(io.BytesIO(png)).convert("RGBA")
+        im = im.resize((max(1, int(im.width / 2)), int(h * S)), Image.LANCZOS)
         im.putalpha(im.getchannel("A").point(lambda v: int(v * alpha)))
-        self.im.alpha_composite(im, (int(cx * S - px / 2), int(cy * S - px / 2)))
+        self.im.alpha_composite(im, (int(cx * S - im.width / 2), int(cy * S - im.height / 2)))
 
     def save(self, path):
         self.im.save(path)
@@ -344,26 +342,34 @@ def header(p):
     tw = font(10).getlength("PRESET") / S
     p.ink.d.rectangle([790 * S, 38 * S, (790 + tw + 12) * S, 56 * S], outline=ORANGE_INK, width=int(1.6 * S))
     p.ink.text("PRESET", 796, 48, 10, "l", colour=ORANGE_INK)
-    # the wordmark: our own name in a wide geometric face, as 1980s Roland model titles were set (Earth; Microgramma's class),
-    # emboldened to the original's weight. The labels stay in a neo-grotesque (Liberation Sans: Arial / Helvetica metrics).
-    wm = Image.new("RGBA", (900 * S, 80 * S), (0, 0, 0, 0))
-    f = ImageFont.truetype(LOGO_FONT, int(44 * S))
+    # the wordmark: a heavy condensed grotesque like the original's model title (Big Shoulders Display Black), letters set a little apart,
+    # a drawn dash, the 6. The labels stay in a neo-grotesque (Liberation Sans: Arial / Helvetica metrics).
+    wm = Image.new("RGBA", (900 * S, 90 * S), (0, 0, 0, 0))
+    f = ImageFont.truetype(LOGO_FONT, int(60 * S))
+    f.set_variation_by_axes([900])
     d = ImageDraw.Draw(wm)
-    sw = int(1.4 * S)
-    d.text((10 * S, 40 * S), "JUPE", font=f, fill=INK, anchor="lm", stroke_width=sw, stroke_fill=INK)
-    x = 10 * S + f.getlength("JUPE") + 8 * S          # Earth has no hyphen: the dash is drawn, at the letters' middle
-    top, bot = d.textbbox((0, 40 * S), "N", font=f, anchor="lm")[1::2]
+    x = 10 * S
+    track = 2.5 * S
+    for ch in "JUPE":
+        d.text((x, 45 * S), ch, font=f, fill=INK, anchor="ls", stroke_width=int(0.5 * S), stroke_fill=INK)
+        x += f.getlength(ch) + track
+    top, bot = d.textbbox((0, 45 * S), "E", font=f, anchor="ls")[1::2]
     mid = (top + bot) / 2
-    d.rectangle([x, mid - 3 * S, x + 16 * S, mid + 3 * S], fill=INK)
-    d.text((x + 24 * S, 40 * S), "6", font=f, fill=INK, anchor="lm", stroke_width=sw, stroke_fill=INK)
+    x += 4 * S
+    d.rectangle([x, mid - 3.5 * S, x + 20 * S, mid + 3.5 * S], fill=INK)   # the dash
+    x += 20 * S + 8 * S
+    d.text((x, 45 * S), "6", font=f, fill=INK, anchor="ls", stroke_width=int(0.5 * S), stroke_fill=INK)
     wm = wm.crop(wm.getbbox())
+    if wm.height > 38 * S:   # the title sits above the tagline (y 58)
+        wm = wm.resize((int(wm.width * 38 * S / wm.height), 38 * S), Image.LANCZOS)
     if wm.width > 300 * S:
         wm = wm.resize((300 * S, int(wm.height * 300 * S / wm.width)), Image.LANCZOS)
     x = (W - 18) * S - wm.width
     p.ink.im.alpha_composite(wm, (x, int(8 * S)))
-    p.ink.text("SIX VOICE CIRCUIT-MODELLED POLYPHONIC", (W - 18) - wm.width / S, 58, 8.5, "l", track=0.12)
+    p.ink.text("SIX VOICE CIRCUIT-MODELLED POLYPHONIC", W - 18, 58, 8.5, "r", track=0.12)
     # the SD88ME mark (the dense-sand large one) and this plugin's sigil, top left (top right on a skin whose wordmark is at the left)
     p.ink.brand("mark-large-cream.svg", 44, 34, 54, 0.8)
+    p.ink.line(76, 16, 76, 52, 1.2, (170, 170, 166))
     p.ink.brand("sigil-jupe-6-cream.svg", 106, 34, 52, 0.8)
     p.holes.append({"x": VENTS[0], "y": VENTS[2], "w": VENTS[1] - VENTS[0], "h": VENTS[3] - VENTS[2], "kind": "vents"})
 
@@ -415,6 +421,8 @@ def page_vco():
     p.knob("mix", 1189, 285, "MIX", lo="VCO-1", hi="VCO-2", mid="", name_w=60)
     p.qrows = [["lfo1_rate", "lfo1_delay", "vcomod_lfo", "vcomod_env"], ["pw", "pwm", "xmod_manual", "xmod_env"],
                ["vco1_range", "vco2_range", "vco2_tune", "mix"]]
+    # brand test 1: the medium mark, alone, in the mixer's foot
+    p.ink.brand("mark-medium-cream.svg", 1189, 570, 56, 0.6)
     return p
 
 
@@ -485,6 +493,8 @@ def page_vcf():
     p.slider("env2_kf", 1212, "FOLLOW", sub="KEY", nums=(False, True), width=64)
     p.qrows = [["vcf_freq", "vcf_res", "vcf_env", "vcf_lfo"], ["vcf_kybd", "vca_level", "vca_lfo"],
                ["env1_a", "env1_d", "env1_s", "env1_r"], ["env2_a", "env2_d", "env2_s", "env2_r"]]
+    # brand test 2: the panel badge (mark + SD88ME), small, in the ENV-2 corner
+    p.ink.brand("badge-cream.svg", 1180, 594, 26, 0.7)
     return p
 
 
@@ -546,6 +556,8 @@ def page_perform():
     p.ink.text("HQ: VOICES AT 2X   ECO: AT 1X", 1132, 524, 8, colour=(170, 170, 166))
     p.qrows = [["volume", "glide_time", "arp_rate", "detune"], ["bend_vco", "bend_vcf", "bend_lever"],
                ["lfo2_vco", "lfo2_vcf", "lfo2_rate", "lfo2_rise"]]
+    # brand test 3: the panel badge larger, in the QUALITY foot
+    p.ink.brand("badge-cream.svg", 1132, 586, 34, 0.7)
     return p
 
 

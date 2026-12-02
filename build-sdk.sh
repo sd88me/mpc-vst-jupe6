@@ -6,7 +6,7 @@
 # MPC_SDK: the SDK checkout (default: mpc-vst-plugins' vendored copy).
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
-SDK="${MPC_SDK:-$HOME/mpc-plugin-builder-sdk-1.1}"   # MPC Plugin SDK 1.1 (inmusic-software/mpc-plugin-builder-sdk)
+SDK="${MPC_SDK:-$HOME/mpc-plugin-builder-sdk-next}"   # the MPC Plugin SDK build with MPC preset files (.xpl): 1.1 plus Presets/, desktop builds
 [ -f "$SDK/tools/build.py" ] || { echo "need the SDK (MPC_SDK)" >&2; exit 1; }
 # params.lock: the parameter ids in Jovian6Plugin.cpp's order, frozen (append only).
 python3 - "$here" <<'PY'
@@ -26,6 +26,7 @@ if len(ids) > len(lock):
     sys.exit("params.lock: new parameters %s: append them to params.lock" % ids[len(lock):])
 PY
 python3 "$here/tools/gen_presets.py"
+python3 "$here/tools/gen_xpl_presets.py"      # presets/presets.json -> Presets/*.xpl at build
 # The skin is redrawn when its fonts are here; they are not in the repository (tools/fonts/FONTS.md), so without them the
 # committed skins/ are used as they are.
 if [ -f "$here/tools/make_tui.py" ] && [ -z "${NO_SKIN:-}" ]; then
@@ -34,6 +35,7 @@ fi
 if [ "${1:-}" = beta ]; then
   stage="$here/build/beta-project"; rm -rf "$stage"; mkdir -p "$stage"
   ln -s "$here/src" "$stage/src"; [ -d "$here/skins" ] && ln -s "$here/skins" "$stage/skins"
+  ln -s "$here/presets" "$stage/presets"
   python3 - "$here/plugin.json" "$stage/plugin.json" <<'PY'
 import json, sys
 m = json.load(open(sys.argv[1]))
