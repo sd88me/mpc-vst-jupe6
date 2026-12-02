@@ -15,6 +15,8 @@
 
 #include "jp6/engine.h"
 #include "jp6/presets_factory.h"
+#include <sys/stat.h>
+#include <ctime>
 
 #include <atomic>
 #include <algorithm>
@@ -671,6 +673,7 @@ private:
 			kbDirty_.store(true);
 		if (favDirty_.exchange(false)) { // new names in the PRESET menu
 			saveFavs();
+			writeQueuedXpl();
 			wantDisplay_.store(true);
 		}
 		// the keyboard opened or closed, or the typed name changed. Held for half a second after a state load: the host reads
@@ -748,6 +751,137 @@ private:
 			std::rename(tmp.c_str(), favFile_.c_str());
 		else
 			std::remove(tmp.c_str());
+	}
+
+	// ---- the MPC's preset browser: SAVE also writes <drive>/MPC Documents/Plugin Presets/Instruments/<plugin folder>/<name>.xpl,
+	// the MPC's own user-preset file (a plugin state in a VST bank, base 64; the MPC matches it on the library path and uid).
+	static std::string b64(const std::vector<uint8_t> &d)
+	{
+		static const char *t = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+		std::string o;
+		for (size_t i = 0; i < d.size(); i += 3) {
+			const uint32_t v = (uint32_t(d[i]) << 16) | (i + 1 < d.size() ? uint32_t(d[i + 1]) << 8 : 0) | (i + 2 < d.size() ? d[i + 2] : 0);
+			o += t[(v >> 18) & 63];
+			o += t[(v >> 12) & 63];
+			o += i + 1 < d.size() ? t[(v >> 6) & 63] : '=';
+			o += i + 2 < d.size() ? t[v & 63] : '=';
+		}
+		return o;
+	}
+
+	static std::string xmlText(const std::string &s)
+	{
+		std::string o;
+		for (char c : s)
+			switch (c) {
+			case '&': o += "&amp;"; break;
+			case '<': o += "&lt;"; break;
+			case '>': o += "&gt;"; break;
+			case '"': o += "&quot;"; break;
+			default: o += c;
+			}
+		return o;
+	}
+
+	std::string userPresetDir() // "" when the plugin folder is not where the MPC keeps its drives
+	{
+		const std::string folder = mpc::detail::computePluginFolder(); // <drive>/VST2 Plugins/<Manufacturer - VST - Name>
+		const size_t a = folder.rfind('/');
+		if (a == std::string::npos || a == 0)
+			return "";
+		const size_t b = folder.rfind('/', a - 1);
+		if (b == std::string::npos || b == 0)
+			return "";
+		return folder.substr(0, b) + "/MPC Documents/Plugin Presets/Instruments/" + folder.substr(a + 1);
+	}
+
+	static void makeDirs(const std::string &path)
+	{
+		for (size_t i = 1; i <= path.size(); ++i)
+			if (i == path.size() || path[i] == '/')
+				::mkdir(path.substr(0, i).c_str(), 0755);
+	}
+
+	void writeXpl(const std::string &rawName, const std::vector<float> &vals)
+	{
+		const std::string dir = userPresetDir();
+		if (dir.empty())
+			return;
+		std::string name;
+		for (char c : rawName)
+			name += (std::strchr("/\\:*?\"<>|-", c) ? ' ' : c);
+		if (name.empty())
+			name = "User";
+		// the framework's state chunk: "MPCP" | u32 version 2 | u32 n | { u8 idLen, id, f32 plain, f32 normalised }* | u32 extraLen | extra
+		std::vector<uint8_t> chunk, extra;
+		auto putU32 = [&chunk](uint32_t v) { for (int i = 0; i < 4; ++i) chunk.push_back(uint8_t(v >> (8 * i))); };
+		auto putF32 = [&putU32](float f) { uint32_t v; std::memcpy(&v, &f, 4); putU32(v); };
+		chunk.insert(chunk.end(), {'M', 'P', 'C', 'P'});
+		putU32(2);
+		putU32(uint32_t(kNumParams));
+		for (int i = 0; i < kNumParams; ++i) {
+			const float x = isSynth(i) ? vals[size_t(i)] : defaults_[size_t(i)];
+			const std::string &id = param(i).id;
+			chunk.push_back(uint8_t(id.size()));
+			chunk.insert(chunk.end(), id.begin(), id.end());
+			putF32(x);
+			putF32(param(i).toNormalised(x));
+		}
+		saveExtraState(extra);
+		putU32(uint32_t(extra.size()));
+		chunk.insert(chunk.end(), extra.begin(), extra.end());
+		// the VST bank ('FBCh', big-endian) round it: 160 bytes of header
+		std::vector<uint8_t> bank;
+		auto be32 = [&bank](uint32_t v) { for (int i = 3; i >= 0; --i) bank.push_back(uint8_t(v >> (8 * i))); };
+		bank.insert(bank.end(), {'C', 'c', 'n', 'K'});
+		be32(uint32_t(160 + chunk.size() - 8));
+		bank.insert(bank.end(), {'F', 'B', 'C', 'h'});
+		be32(1);
+		be32(info().uniqueId);
+		be32(uint32_t(info().version));
+		be32(uint32_t(programs_.size()));
+		bank.resize(156, 0);
+		be32(uint32_t(chunk.size()));
+		bank.insert(bank.end(), chunk.begin(), chunk.end());
+		const int v = info().version;
+		char ver[32], uid[16], when[32];
+		std::snprintf(ver, sizeof ver, "%d.%d.%d.%d", v / 1000, v / 100 % 10, v / 10 % 10, v % 10);
+		std::snprintf(uid, sizeof uid, "%08x", unsigned(info().uniqueId));
+		const std::time_t t = std::time(nullptr);
+		std::strftime(when, sizeof when, "%Y-%m-%d-%H-%M", std::localtime(&t));
+		makeDirs(dir);
+		const std::string path = dir + "/" + name + ".xpl", tmp = path + ".tmp";
+		FILE *f = std::fopen(tmp.c_str(), "w");
+		if (!f)
+			return;
+		const bool ok = std::fprintf(f,
+			"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\n<pluginstate>\n  <version file=\"1\" date=\"%s\"/>\n"
+			"  <PLUGIN name=\"%s\" format=\"VST\" category=\"Synth\" manufacturer=\"%s\"\n          version=\"%s\" file=\"%s\"\n"
+			"          uid=\"%s\" isInstrument=\"1\" fileTime=\"0\" infoUpdateTime=\"0\"\n          numInputs=\"0\" numOutputs=\"2\" isShell=\"0\"/>\n"
+			"  <preset>%s</preset>\n  <state64>%s</state64>\n</pluginstate>\n",
+			when, xmlText(info().name).c_str(), xmlText(info().vendor).c_str(), ver, xmlText(mpc::detail::libraryPath()).c_str(), uid,
+			xmlText(name).c_str(), b64(bank).c_str()) > 0;
+		const bool closed = std::fclose(f) == 0;
+		if (ok && closed) {
+			std::rename(tmp.c_str(), path.c_str());
+			lastXpl_ = path;
+		} else
+			std::remove(tmp.c_str());
+	}
+
+	void writeQueuedXpl() // worker thread
+	{
+		std::vector<std::pair<std::string, std::vector<float>>> q;
+		{
+			std::lock_guard<std::mutex> g(favMu_);
+			q.swap(xplQueue_);
+		}
+		for (auto &e : q)
+			writeXpl(e.first, e.second);
+		if (xplDelete_.exchange(false) && !lastXpl_.empty()) {
+			std::remove(lastXpl_.c_str()); // DELETE: the preset saved last
+			lastXpl_.clear();
+		}
 	}
 
 	// "id=value ..." (plain values) into v; unknown ids are skipped. Modifies text.
@@ -871,7 +1005,9 @@ private:
 			kbDirty_.store(true);
 			return;
 		}
-		if (index == kFavDel) { // the user preset that is picked now
+		if (index == kFavDel) { // the preset file saved last, and the program slot that is picked now
+			xplDelete_.store(true);
+			favDirty_.store(true);
 			const int slot = currentProgram_ - kNumFactory;
 			if (slot < 0 || slot >= kFavSlots)
 				return;
@@ -913,9 +1049,12 @@ private:
 				favs_[size_t(slot)] = v;
 				nameProgram(slot);
 			}
+			xplQueue_.push_back({v.name, v.values}); // the MPC's own preset browser takes it as a file
 		}
-		if (slot < 0)
-			return; // all 32 used: nothing stored (DELETE PRESET frees one)
+		if (slot < 0) {
+			favDirty_.store(true); // all 32 program slots used: the file is still written
+			return;
+		}
 		currentProgram_ = kNumFactory + slot; // the new preset is the picked one
 		favDirty_.store(true);
 	}
@@ -926,6 +1065,9 @@ private:
 	std::mutex favMu_;
 	std::vector<Fav> favs_;
 	std::atomic<bool> favDirty_{false}, tellAll_{false}, wantDisplay_{false};
+	std::vector<std::pair<std::string, std::vector<float>>> xplQueue_; // favMu_: presets to write as MPC preset files
+	std::atomic<bool> xplDelete_{false};
+	std::string lastXpl_; // the preset file written last (worker thread)
 	std::atomic<bool> kbOpen_{false}, kbDirty_{false};
 	std::string kbName_;          // favMu_: the name being typed
 	std::vector<float> kbValues_; // favMu_: the sound SAVE PRESET took

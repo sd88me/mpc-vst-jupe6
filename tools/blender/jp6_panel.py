@@ -190,17 +190,17 @@ def glow_plastic(name, base, lit):
         ramp.color_ramp.elements[0].position = 0.0; ramp.color_ramp.elements[0].color = (0, 0, 0, 1)
         ramp.color_ramp.elements[1].position = 0.92; ramp.color_ramp.elements[1].color = (1, 1, 1, 1)
         Lk(gr.outputs["Fac"], ramp.inputs["Fac"])
-        pk = nt.nodes.new("ShaderNodeMath"); pk.operation = "POWER"; pk.inputs[1].default_value = 1.8   # peaked: bright core, long soft tail
+        pk = nt.nodes.new("ShaderNodeMath"); pk.operation = "POWER"; pk.inputs[1].default_value = 1.2   # peaked: bright core, long soft tail
         Lk(ramp.outputs["Color"], pk.inputs[0])
-        mul = nt.nodes.new("ShaderNodeMath"); mul.operation = "MULTIPLY"; mul.inputs[1].default_value = 3.0
+        mul = nt.nodes.new("ShaderNodeMath"); mul.operation = "MULTIPLY"; mul.inputs[1].default_value = 3.4
         Lk(pk.outputs[0], mul.inputs[0])
         _inp(b, "Emission Color", "Emission").default_value = (1.0, 0.03, 0.012, 1)
         Lk(mul.outputs[0], b.inputs["Emission Strength"])
         # the plastic itself: grey at the rim, a light translucent red through the middle, a deep red core
         tint = nt.nodes.new("ShaderNodeValToRGB"); cr = tint.color_ramp
         cr.elements[0].position = 0.0; cr.elements[0].color = (*base, 1)
-        cr.elements[1].position = 0.95; cr.elements[1].color = (0.70, 0.03, 0.02, 1)
-        mid = cr.elements.new(0.42); mid.color = (0.95, 0.52, 0.48, 1)
+        cr.elements[1].position = 0.95; cr.elements[1].color = (0.78, 0.02, 0.015, 1)
+        mid = cr.elements.new(0.30); mid.color = (0.92, 0.28, 0.25, 1)
         Lk(gr.outputs["Fac"], tint.inputs["Fac"]); Lk(tint.outputs["Color"], b.inputs["Base Color"])
     return m
 
