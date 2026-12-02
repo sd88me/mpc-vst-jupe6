@@ -36,6 +36,7 @@ if [ "${1:-}" = beta ]; then
   stage="$here/build/beta-project"; rm -rf "$stage"; mkdir -p "$stage"
   ln -s "$here/src" "$stage/src"; [ -d "$here/skins" ] && ln -s "$here/skins" "$stage/skins"
   ln -s "$here/presets" "$stage/presets"
+  [ -d "$here/browser_images" ] && ln -s "$here/browser_images" "$stage/browser_images"
   python3 - "$here/plugin.json" "$stage/plugin.json" <<'PY'
 import json, sys
 m = json.load(open(sys.argv[1]))

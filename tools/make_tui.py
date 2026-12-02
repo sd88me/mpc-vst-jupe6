@@ -869,7 +869,7 @@ def tab(p):
                 for f in range(21):
                     strip.alpha_composite(iff if f == 0 else io, (0, f * iff.height))
                 save(strip, name)
-            kids.append(entry(key, strip_def(name, b[2], b[3], 21, "Horizontal"), {"version": 1, "handleName": "Data"}, B(*b),
+            kids.append(entry(key, strip_def(name, b[2], b[3], 21, "AbsoluteRotaryKnob"), {"version": 1, "handleName": "Data"}, B(*b),
                               "ResetOnGestureEnd/" + P(key), focus="No", ind=hide))
         elif w["kind"] == "button":
             on, off = button_images(w["style"])

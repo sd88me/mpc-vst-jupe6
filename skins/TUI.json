@@ -863,7 +863,7 @@
                     "filmStrip": "lfo2_trig_strip.png",
                     "numFrames": 21,
                     "invert": false,
-                    "dragOrientation": "Horizontal",
+                    "dragOrientation": "AbsoluteRotaryKnob",
                     "handleName": "Data"
                   }
                 },
