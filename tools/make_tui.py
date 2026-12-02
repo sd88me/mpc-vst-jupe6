@@ -288,11 +288,11 @@ class Page:
         x1, y1 = polar(cx, cy, r1, a)
         self.ink.line(x0, y0, x1, y1, w)
 
-    def button(self, key, x, y, bid=1, n=1, style="small", caption=None, cap_pos="below", glyph_kind=None, cap_size=10, cap_w=60):
+    def button(self, key, x, y, bid=1, n=1, style="small", caption=None, cap_pos="below", glyph_kind=None, cap_size=10, cap_w=60, widget="button"):
         """A button: small (translucent, glows red from inside), or a colour (purple, cream, lightblue, white: square, a red LED)."""
         w, h = {"small": BTN_S, "cream_h": BTN_H, "white_w": BTN_W}.get(style, BTN_L)
         self.holes.append({"x": x - 3, "y": y - 3, "w": w + 6, "h": h + 6, "kind": "well"})
-        self.w.append({"kind": "button", "key": key, "box": (x - 2, y - 2, w + 4, h + 4), "style": style, "bid": bid, "n": n})
+        self.w.append({"kind": widget, "key": key, "box": (x - 2, y - 2, w + 4, h + 4), "style": style, "bid": bid, "n": n})
         ex = [x - 4, y - 4, x + w + 4, y + h + 4]
         if caption:
             lines = caption.split("\n")
@@ -465,34 +465,34 @@ STEPPED = {}
 def page_vcf():
     p = Page("VCF", 1)
     header(p)
-    spans = [("VCF", 16, 470), ("VCA", 470, 612), ("ENV-1", 612, 952), ("ENV-2", 952, 1264)]
+    spans = [("VCF", 16, 430), ("VCA", 430, 606), ("ENV-1", 606, 926), ("ENV-2", 926, 1264)]
     p.sections(spans)
     # VCF: FREQ, RES, ENV, LFO, KYBD; MODE (HPF / LPF, both = BPF) and the ENV selector under them
-    p.slider("vcf_freq", 92, "FREQ", nums=(True, False))
-    p.slider("vcf_res", 150, "RES", nums=(False, True))
-    p.slider("vcf_env", 270, "ENV", nums=(True, False))
-    p.slider("vcf_lfo", 328, "LFO")
-    p.slider("vcf_kybd", 386, "KYBD", nums=(False, True))
-    p.text_fit("MODE", 121, ROW_CAP, 10, 100)
-    p.button("vcf_hpf", 75, ROW_Y, glyph_kind="HPF")
-    p.button("vcf_lpf", 131, ROW_Y, glyph_kind="LPF")
-    p.ink.poly([(93, ROW_Y + 28), (93, ROW_Y + 36), (149, ROW_Y + 36), (149, ROW_Y + 28)], 1.3)   # BPF: both
-    p.ink.text("BPF", 121, ROW_Y + 48, 9.5)
-    p.text_fit("ENV", 299, ROW_CAP, 10, 100)
-    p.radio("vcf_env_src", [(253, ROW_Y), (309, ROW_Y)], glyphs=["ENV-1", "ENV-2"])
+    p.slider("vcf_freq", 90, "FREQ", nums=(True, False))
+    p.slider("vcf_res", 148, "RES", nums=(False, True))
+    p.slider("vcf_env", 250, "ENV", nums=(True, False))
+    p.slider("vcf_lfo", 308, "LFO")
+    p.slider("vcf_kybd", 366, "KYBD", nums=(False, True))
+    p.text_fit("MODE", 119, ROW_CAP, 10, 100)
+    p.button("vcf_hpf", 73, ROW_Y, glyph_kind="HPF")
+    p.button("vcf_lpf", 129, ROW_Y, glyph_kind="LPF")
+    p.ink.poly([(91, ROW_Y + 28), (91, ROW_Y + 36), (147, ROW_Y + 36), (147, ROW_Y + 28)], 1.3)   # BPF: both
+    p.ink.text("BPF", 119, ROW_Y + 48, 9.5)
+    p.text_fit("ENV", 279, ROW_CAP, 10, 100)
+    p.radio("vcf_env_src", [(231, ROW_Y), (287, ROW_Y)], glyphs=["ENV-1", "ENV-2"])
     # VCA
-    p.slider("vca_level", 512, "LEVEL", sub="ENV-2", nums=(True, False))
-    p.slider("vca_lfo", 570, "LFO", nums=(False, True))
+    p.slider("vca_level", 484, "LEVEL", sub="ENV-2", nums=(True, False))
+    p.slider("vca_lfo", 544, "LFO", nums=(False, True))
     # ENV-1: A D S R, KEY FOLLOW; POLARITY under A / D
     for i, (k, n) in enumerate([("env1_a", "A"), ("env1_d", "D"), ("env1_s", "S"), ("env1_r", "R")]):
-        p.slider(k, 664 + 52 * i, n, nums=(i == 0, False))
-    p.slider("env1_kf", 904, "FOLLOW", sub="KEY", nums=(False, True), width=64)
-    p.text_fit("POLARITY", 742, ROW_CAP, 10, 120)
-    p.radio("env1_pol", [(742 - 28 - BTN_S[0] / 2, ROW_Y), (742 + 28 - BTN_S[0] / 2, ROW_Y)], glyphs=["env", "envinv"])
+        p.slider(k, 656 + 52 * i, n, nums=(i == 0, False))
+    p.slider("env1_kf", 886, "FOLLOW", sub="KEY", nums=(False, True), width=64)
+    p.text_fit("POLARITY", 734, ROW_CAP, 10, 120)
+    p.radio("env1_pol", [(734 - 28 - BTN_S[0] / 2, ROW_Y), (734 + 28 - BTN_S[0] / 2, ROW_Y)], glyphs=["env", "envinv"])
     # ENV-2: A D S R, KEY FOLLOW
     for i, (k, n) in enumerate([("env2_a", "A"), ("env2_d", "D"), ("env2_s", "S"), ("env2_r", "R")]):
-        p.slider(k, 1000 + 52 * i, n, nums=(i == 0, False))
-    p.slider("env2_kf", 1212, "FOLLOW", sub="KEY", nums=(False, True), width=64)
+        p.slider(k, 976 + 52 * i, n, nums=(i == 0, False))
+    p.slider("env2_kf", 1206, "FOLLOW", sub="KEY", nums=(False, True), width=64)
     p.qrows = [["vcf_freq", "vcf_res", "vcf_env", "vcf_lfo"], ["vcf_kybd", "vca_level", "vca_lfo"],
                ["env1_a", "env1_d", "env1_s", "env1_r"], ["env2_a", "env2_d", "env2_s", "env2_r"]]
     return p
@@ -550,7 +550,7 @@ def page_perform():
     p.ext("bend_lever", (lx0 - 14, 506, lx0 + LEVER_LEN + 14, 584))
     for i, (k, c) in enumerate([("lfo2_vco", "VCO"), ("lfo2_vcf", "VCF"), ("lfo2_rate", "RATE"), ("lfo2_rise", "RISE")]):
         p.knob(k, 486 + 96 * i, 470, c)
-    p.button("lfo2_trig", 630 - BTN_W[0] / 2, 552, style="white_w", caption="LFO-2", cap_pos="above")
+    p.button("lfo2_trig", 630 - BTN_W[0] / 2, 552, style="white_w", caption="LFO-2", cap_pos="above", widget="trig")
     p.knob("master_tune", 915, 470, "MASTER TUNE", lo="-", hi="+", mid="0", name_w=150)
     p.radio("quality", [(1050 + 66 * i, 450) for i in range(3)], style="lightblue", captions=["HQ", "AUTO", "ECO"], cap_pos="above")
     p.ink.text("HQ: VOICES AT 2X   ECO: AT 1X", 1132, 524, 8, colour=(170, 170, 166))
@@ -860,6 +860,17 @@ def tab(p):
                                                        "handleName": "Data"}, B(*b), P(key)))
         elif w["kind"] == "value":
             kids.append(label(B(*b), P(key), h=18.0))
+        elif w["kind"] == "trig":   # a touch strip: frame 0 off, the rest the pressed cap; any touch gives a value above 0
+            on, off = button_images(w["style"])
+            name = "%s_strip.png" % key
+            if not os.path.exists(os.path.join(OUT, name)):
+                io, iff = Image.open(os.path.join(OUT, on)).convert("RGBA"), Image.open(os.path.join(OUT, off)).convert("RGBA")
+                strip = Image.new("RGBA", (iff.width, iff.height * 21), (0, 0, 0, 0))
+                for f in range(21):
+                    strip.alpha_composite(iff if f == 0 else io, (0, f * iff.height))
+                save(strip, name)
+            kids.append(entry(key, strip_def(name, b[2], b[3], 21, "Horizontal"), {"version": 1, "handleName": "Data"}, B(*b),
+                              "ResetOnGestureEnd/" + P(key), focus="No", ind=hide))
         elif w["kind"] == "button":
             on, off = button_images(w["style"])
             if key in ("fav_add", "fav_del"):

@@ -263,7 +263,7 @@ public:
 		slider("lfo2_vcf", "LFO-2 VCF", 0.0f);
 		slider("lfo2_rate", "LFO-2 Rate", 0.5f);
 		slider("lfo2_rise", "LFO-2 Rise", 0.3f);
-		onOff("lfo2_trig", "LFO-2", 0);
+		addParam(mpc::floatParam("lfo2_trig", "LFO-2", 0.0f, 1.0f, 0.0f, "", 2)); // a touch strip: any touch > 0, back to 0 when the finger lifts
 		addParam(mpc::floatParam("bend_lever", "Bender", -1.0f, 1.0f, 0.0f, "", 2));
 		slider("volume", "Volume", 0.7f);
 		addParam(mpc::floatParam("master_tune", "Master Tune", -50.0f, 50.0f, 0.0f, "ct", 0));
@@ -325,7 +325,11 @@ public:
 		if (isSynth(index)) {
 			if (index == kBendLever) { // released: the MPC resets it to its minimum (value -1) in one step from wherever it was
 				const float prev = bendPrev_.exchange(plain);
-				if (plain <= -0.999f && prev > -0.76f)
+				if (FILE *f = std::fopen("/tmp/jupe-dbg.log", "a")) { // debug: the bender's events
+					std::fprintf(f, "%lld bend=%g prev=%g\n", nowMs(), double(plain), double(prev));
+					std::fclose(f);
+				}
+				if (plain <= -0.999f && prev > -0.95f)
 					snapBend_.store(true);
 			}
 			if (index == kLfo2Trig) { // debug: what the host sends for the LFO-2 trigger
@@ -575,7 +579,7 @@ private:
 		p.lfo2Vcf = s(kLfo2Vcf);
 		p.lfo2Rate = s(kLfo2Rate);
 		p.lfo2Rise = s(kLfo2Rise);
-		p.lfo2Trig = on(kLfo2Trig);
+		p.lfo2Trig = get(kLfo2Trig) > 0.001f;
 		p.bendLever = get(kBendLever);
 		p.volume = s(kVolume);
 		p.masterTune = get(kMasterTune);
@@ -829,6 +833,50 @@ private:
 		return true;
 	}
 
+	// The MPC's PRESET picker lists the plugin's own Presets/ folder, not the user-preset folder: each user preset is copied there as
+	// "100-User-<name>.xpl" (a folder "User" in the picker), and a copy whose preset is gone is removed.
+	void mirrorUser(const std::string &dir, const std::vector<std::string> &files)
+	{
+		const std::string pdir = mpc::detail::computePluginFolder() + "/Presets";
+		struct stat st0;
+		if (dir.empty() || ::stat(pdir.c_str(), &st0) != 0)
+			return;
+		auto mirrorName = [](const std::string &n) {
+			std::string m = n.substr(0, n.size() - 4);
+			for (char &c : m)
+				if (c == '-')
+					c = ' ';
+			return "100-User-" + m + ".xpl";
+		};
+		std::vector<std::string> want;
+		for (const std::string &n : files) {
+			const std::string m = mirrorName(n);
+			want.push_back(m);
+			const std::string src = readAll(dir + "/" + n), dst = pdir + "/" + m;
+			if (src.empty() || readAll(dst) == src)
+				continue;
+			if (FILE *f = std::fopen((dst + ".tmp").c_str(), "wb")) {
+				const bool ok = std::fwrite(src.data(), 1, src.size(), f) == src.size();
+				if (std::fclose(f) == 0 && ok)
+					std::rename((dst + ".tmp").c_str(), dst.c_str());
+				else
+					std::remove((dst + ".tmp").c_str());
+			}
+		}
+		if (DIR *d = ::opendir(pdir.c_str())) {
+			std::vector<std::string> stale;
+			while (dirent *e = ::readdir(d)) {
+				const std::string n = e->d_name;
+				if (n.compare(0, 9, "100-User-") == 0 && n.size() > 13 && n.compare(n.size() - 4, 4, ".xpl") == 0 &&
+				    std::find(want.begin(), want.end(), n) == want.end())
+					stale.push_back(n);
+			}
+			::closedir(d);
+			for (const std::string &n : stale)
+				std::remove((pdir + "/" + n).c_str());
+		}
+	}
+
 	bool scanUser(bool force) // true when the list of user presets changed
 	{
 		const std::string dir = userPresetDir();
@@ -843,6 +891,7 @@ private:
 				::closedir(d);
 			}
 		std::sort(files.begin(), files.end(), [](const std::string &a, const std::string &b) { return ::strcasecmp(a.c_str(), b.c_str()) < 0; });
+		mirrorUser(dir, files);
 		std::string sig;
 		for (const std::string &n : files) {
 			struct stat st;
@@ -992,9 +1041,10 @@ private:
 			when, xmlText(info().name).c_str(), xmlText(info().vendor).c_str(), ver, xmlText(mpc::detail::libraryPath()).c_str(), uid,
 			xmlText(name).c_str(), b64(bank).c_str()) > 0;
 		const bool closed = std::fclose(f) == 0;
-		if (ok && closed)
+		if (ok && closed) {
 			std::rename(tmp.c_str(), path.c_str());
-		else
+			lastSaved_ = path;
+		} else
 			std::remove(tmp.c_str());
 	}
 
@@ -1009,7 +1059,12 @@ private:
 		{
 			std::lock_guard<std::mutex> g(favMu_);
 			del.swap(xplDelete_);
+			if (xplDeleteLast_)
+				del.push_back(lastSaved_);
+			xplDeleteLast_ = false;
 		}
+		if (!del.empty() && !lastSaved_.empty() && std::find(del.begin(), del.end(), lastSaved_) != del.end())
+			lastSaved_.clear();
 		for (auto &e : q)
 			writeXpl(e.first, e.second);
 		for (auto &f : del)
@@ -1137,15 +1192,10 @@ private:
 			kbDirty_.store(true);
 			return;
 		}
-		if (index == kFavDel) { // the user preset that is picked now: its file goes
-			const int slot = currentProgram_ - kNumFactory;
-			if (slot < 0 || slot >= kFavSlots)
-				return;
+		if (index == kFavDel) { // the preset this plugin saved last (the MPC's own browser handles the others)
 			std::lock_guard<std::mutex> g(favMu_);
-			if (favs_[size_t(slot)].used) {
-				xplDelete_.push_back(favs_[size_t(slot)].path);
-				favDirty_.store(true);
-			}
+			xplDeleteLast_ = true;
+			favDirty_.store(true);
 		}
 	}
 
@@ -1178,10 +1228,12 @@ private:
 	std::atomic<bool> favDirty_{false}, tellAll_{false}, wantDisplay_{false};
 	std::vector<std::pair<std::string, std::vector<float>>> xplQueue_; // favMu_: presets to write as MPC preset files
 	std::vector<std::string> xplDelete_; // favMu_: files to delete
+	bool xplDeleteLast_ = false;   // favMu_: DELETE was pressed
 	std::string userSig_; // worker thread: the user preset folder as last read
 	long long lastScan_ = 0;
 	std::atomic<float> bendPrev_{0.0f};
 	std::atomic<bool> snapBend_{false};
+	std::string lastSaved_; // worker thread: the user preset file this plugin saved last (DELETE removes it)
 	std::atomic<bool> kbOpen_{false}, kbDirty_{false};
 	std::string kbName_;          // favMu_: the name being typed
 	std::vector<float> kbValues_; // favMu_: the sound SAVE PRESET took
