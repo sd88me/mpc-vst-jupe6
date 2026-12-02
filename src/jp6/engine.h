@@ -1,4 +1,4 @@
-// Jovian-6's engine: six voices (vco.h, vcf.h, voice.h) and what the JP-6's CPUs do around them (docs/model.md):
+// Jupe-6's engine: six voices (vco.h, vcf.h, voice.h) and what the JP-6's CPUs do around them (docs/model.md):
 // key assign (SOLO, UNISON, SOLO UNISON, POLY-1, POLY-2, HOLD), the arpeggio, glide, ENV-1 / ENV-2, LFO-1, the
 // bender and LFO-2, and the control voltages they make, refreshed per voice every 2.6 ms as the slave CPU's S/H
 // scan does (Service Notes p.4b) and smoothed by the S/H outputs. The JP-6's firmware is not dumped here, so its

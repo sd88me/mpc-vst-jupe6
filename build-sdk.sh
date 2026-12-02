@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Build Jovian-6 with the MPC Plugin SDK: native test build + arm32 + arm64, into build/sd88me - VST - Jovian-6/.
+# Build Jupe-6 with the MPC Plugin SDK: native test build + arm32 + arm64, into build/sd88me - VST - Jupe-6/.
 #   ./build-sdk.sh          build
 #   ./build-sdk.sh test     build, check params.lock, run the SDK's host simulator test
-#   ./build-sdk.sh beta     a "Jovian-6 Beta" (uid Jv6B) build that installs next to the release
+#   ./build-sdk.sh beta     a "Jupe-6 Beta" (uid Jv6B) build that installs next to the release
 # MPC_SDK: the SDK checkout (default: mpc-vst-plugins' vendored copy).
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -37,13 +37,13 @@ if [ "${1:-}" = beta ]; then
   python3 - "$here/plugin.json" "$stage/plugin.json" <<'PY'
 import json, sys
 m = json.load(open(sys.argv[1]))
-m.update(name="Jovian-6 Beta", uid="Jv6B", file32="VST/jovian6beta-arm32.so", file64="VST/jovian6beta-arm64.so")
+m.update(name="Jupe-6 Beta", uid="Jv6B", file32="VST/jovian6beta-arm32.so", file64="VST/jovian6beta-arm64.so")
 json.dump(m, open(sys.argv[2], "w"), indent=2)
 PY
-  python3 "$SDK/tools/build.py" "$stage" --no-ui --define 'JOV6_NAME="Jovian-6 Beta"' --define "JOV6_UID='J','v','6','B'"
+  python3 "$SDK/tools/build.py" "$stage" --no-ui --define 'JOV6_NAME="Jupe-6 Beta"' --define "JOV6_UID='J','v','6','B'"
   exit
 fi
 python3 "$SDK/tools/build.py" "$here" --no-ui
 if [ "${1:-}" = test ]; then
-  "$SDK/.sdk-tools/host_sim" "$here/build/native/jovian-6.so" test --notes 48,55,60 --wav "$here/build/test.wav"
+  "$SDK/.sdk-tools/host_sim" "$here/build/native/jupe-6.so" test --notes 48,55,60 --wav "$here/build/test.wav"
 fi

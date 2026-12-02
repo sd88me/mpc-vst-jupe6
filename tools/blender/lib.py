@@ -1,4 +1,4 @@
-"""(From mpc-vst-analogspice tools/blender/lib.py, the same author's; PW / PH set for Jovian-6's pages.)
+"""(From mpc-vst-analogspice tools/blender/lib.py, the same author's; PW / PH set for Jupe-6's pages.)
 Shared scene for rendering the chain skin's panels in Blender (Cycles, orthographic, top-down, 1 Blender unit = 100 px):
 studio lights, materials, printed legends, rack plates with slots, screws, toggles, lamps, and the runner that renders a panel
 (full / bg) or its moving parts' film strips (parts, each over a shadow catcher). Panel scripts import this and define build() and JOBS.
@@ -155,7 +155,7 @@ def bakelite(name, base=(0.008, 0.008, 0.009)):
     return m
 
 
-M_PAINT = None   # Jovian-6 makes its own panel finish
+M_PAINT = None   # Jupe-6 makes its own panel finish
 M_BAKELITE = bakelite("bakelite")
 M_WHITE = mat("white", (0.80, 0.80, 0.78), 0.45)
 M_INK = mat("ink", (0.82, 0.83, 0.80), 0.6)

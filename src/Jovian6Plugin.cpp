@@ -1,4 +1,4 @@
-// Jovian-6: a circuit-modelled six-voice analog polysynth after the Roland Jupiter-6 (JP-6), as an MPC instrument (Akai
+// Jupe-6: a circuit-modelled six-voice analog polysynth after the Roland Jupiter-6 (JP-6), as an MPC instrument (Akai
 // MPC Plugin SDK 1.1). The voice board is solved as circuits from the JP-6 Service Notes (src/jp6/: CEM3340 VCOs, BA662
 // mixer, the IR3109 two-section VCF, CEM3360 VCA); the CPU board's work (assign modes, arpeggio, envelopes, LFOs, the
 // S/H scan) is rebuilt from the manuals (docs/model.md). Not affiliated with Roland.
@@ -34,7 +34,7 @@
 #endif
 
 #ifndef JOV6_NAME
-#define JOV6_NAME "Jovian-6"
+#define JOV6_NAME "Jupe-6"
 #endif
 #ifndef JOV6_UID
 #define JOV6_UID 'J', 'v', '6', '1'

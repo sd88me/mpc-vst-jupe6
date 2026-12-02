@@ -1,4 +1,4 @@
-# Jovian-6 notes (2026-12-01)
+# Jupe-6 notes (2026-12-01)
 
 Offline only: nothing here has been installed on a device or listened to by the user.
 
@@ -22,7 +22,7 @@ JP-6 Service Notes (module board circuit diagram p.12, VCF detail p.11, circuit 
   (-25 / -29 / -31.5 dB from 30 / 64 / 85 ms), so what is left is the slowly decaying start-up ring at the filter's own 300 Hz, whose phase
   drifts slightly over many high-Q cycles. Not a model difference.
   Small-signal gain and phase at Q~56 (damp 0.05): within 0.7 % of ngspice at 96 kHz, 0.2 % at 192 kHz.
-- Beta ("Jovian-6 Beta", uid Jv6B): the first skin's build installed on the Live III and MPC restarted 2026-12-01 (the user played it). The
+- Beta ("Jupe-6 Beta", uid Jv6B): the first skin's build installed on the Live III and MPC restarted 2026-12-01 (the user played it). The
   redesigned skin and button rules (2026-12-02) are built and host-tested but **not yet on the device** (the Live III was offline).
 
 ## CPU (Live III, `tests/bench_device.cpp` pinned with taskset, 48 kHz, 128-sample blocks, MPC running alongside; 2026-12-01)

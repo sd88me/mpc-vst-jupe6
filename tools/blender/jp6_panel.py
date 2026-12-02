@@ -1,4 +1,4 @@
-"""Jovian-6's panel in Blender (Cycles): the pages' plates and every moving part, from build/skin/layout.json (tools/make_tui.py).
+"""Jupe-6's panel in Blender (Cycles): the pages' plates and every moving part, from build/skin/layout.json (tools/make_tui.py).
 
 The look follows the original's panel in the photos (private/docs): charcoal satin paint with fine grain; the white legends printed on
 it (the ink layer make_tui.py draws, as a texture: slightly glossier than the paint, a hair raised); black slider slots and button
@@ -190,12 +190,12 @@ def glow_plastic(name, base, lit):
         ramp.color_ramp.elements[0].position = 0.12; ramp.color_ramp.elements[0].color = (0, 0, 0, 1)
         ramp.color_ramp.elements[1].position = 0.62; ramp.color_ramp.elements[1].color = (1, 1, 1, 1)
         Lk(gr.outputs["Fac"], ramp.inputs["Fac"])
-        mul = nt.nodes.new("ShaderNodeMath"); mul.operation = "MULTIPLY"; mul.inputs[1].default_value = 3.2
+        mul = nt.nodes.new("ShaderNodeMath"); mul.operation = "MULTIPLY"; mul.inputs[1].default_value = 1.7
         Lk(ramp.outputs["Color"], mul.inputs[0])
-        _inp(b, "Emission Color", "Emission").default_value = (1.0, 0.03, 0.015, 1)
+        _inp(b, "Emission Color", "Emission").default_value = (1.0, 0.012, 0.004, 1)
         Lk(mul.outputs[0], b.inputs["Emission Strength"])
         tint = nt.nodes.new("ShaderNodeMix"); tint.data_type = "RGBA"
-        tint.inputs[6].default_value = (*base, 1); tint.inputs[7].default_value = (0.80, 0.06, 0.04, 1)
+        tint.inputs[6].default_value = (*base, 1); tint.inputs[7].default_value = (0.62, 0.015, 0.01, 1)
         Lk(ramp.outputs["Color"], tint.inputs["Factor"]); Lk(tint.outputs[2], b.inputs["Base Color"])
     return m
 

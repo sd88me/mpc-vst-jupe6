@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Jovian-6's native MPC skin: skins/TUI.json + skins/Q-Links.json + the PNGs they use.
+"""Jupe-6's native MPC skin: skins/TUI.json + skins/Q-Links.json + the PNGs they use.
 
 The look is the original's panel, from the photos in private/docs (measured by eye against the controls' real sizes; no maker
 marks): the charcoal satin panel with its vent slots, the white section bands, black slider slots with printed 0-5-10 scales and
@@ -95,6 +95,15 @@ class Ink:
 
     def poly(self, pts, w=1.6, colour=INK):
         self.d.line([(x * S, y * S) for x, y in pts], fill=colour, width=max(1, int(round(w * S))), joint="curve")
+
+    def brand(self, svg, cx, cy, h, alpha=0.5):
+        """A brand piece (tools/brand/*.svg, cream) printed faint, h px tall, centred on (cx, cy)."""
+        import cairosvg, io
+        px = int(h * S)
+        png = cairosvg.svg2png(url=os.path.join(ROOT, "tools", "brand", svg), output_width=px * 2, output_height=px * 2)
+        im = Image.open(io.BytesIO(png)).convert("RGBA").resize((px, px), Image.LANCZOS)
+        im.putalpha(im.getchannel("A").point(lambda v: int(v * alpha)))
+        self.im.alpha_composite(im, (int(cx * S - px / 2), int(cy * S - px / 2)))
 
     def save(self, path):
         self.im.save(path)
@@ -340,8 +349,8 @@ def header(p):
     f = ImageFont.truetype(LOGO_FONT, int(44 * S))
     d = ImageDraw.Draw(wm)
     sw = int(1.4 * S)
-    d.text((10 * S, 40 * S), "JOVIAN", font=f, fill=INK, anchor="lm", stroke_width=sw, stroke_fill=INK)
-    x = 10 * S + f.getlength("JOVIAN") + 8 * S          # Earth has no hyphen: the dash is drawn, at the letters' middle
+    d.text((10 * S, 40 * S), "JUPE", font=f, fill=INK, anchor="lm", stroke_width=sw, stroke_fill=INK)
+    x = 10 * S + f.getlength("JUPE") + 8 * S          # Earth has no hyphen: the dash is drawn, at the letters' middle
     top, bot = d.textbbox((0, 40 * S), "N", font=f, anchor="lm")[1::2]
     mid = (top + bot) / 2
     d.rectangle([x, mid - 3 * S, x + 16 * S, mid + 3 * S], fill=INK)
@@ -389,25 +398,32 @@ def page_vco():
     p.ink.text("CROSS MOD", 609, 112, 10.5)
     p.ink.poly([(580, SL_CAPY - 9), (580, 120), (638, 120), (638, SL_CAPY - 9)], 1.2)
     feet_knob(p, "vco1_range", 735, 262, vco2=False)
-    p.text_fit("WAVEFORM", 735, ROW_CAP, 10, 160)
-    for i, (k, g) in enumerate([("vco1_tri", "tri"), ("vco1_saw", "saw"), ("vco1_pulse", "pulse"), ("vco1_square", "square")]):
-        p.button(k, 654 + 42 * i, ROW_Y, glyph_kind=g)
+    wave_grid(p, 735, [("vco1_tri", "tri"), ("vco1_saw", "saw"), ("vco1_pulse", "pulse"), ("vco1_square", "square")])
     # VCO-2: RANGE, TUNE; SYNC and WAVEFORM under the knobs
     feet_knob(p, "vco2_range", 906, 262, vco2=True)
     p.knob("vco2_tune", 1058, 262, "TUNE", lo="-", hi="+", mid="0", value=True)
-    p.text_fit("SYNC", 878, ROW_CAP, 10, 80)
-    p.button("sync_12", 838, ROW_Y, glyph_kind="arrowr")
-    p.button("sync_21", 882, ROW_Y, glyph_kind="arrowl")
-    p.ink.text("1→2", 838 + 18, ROW_Y + 34, 9)
-    p.ink.text("2→1", 882 + 18, ROW_Y + 34, 9)
-    p.text_fit("WAVEFORM", 1030, ROW_CAP, 10, 170)
-    for i, (k, g) in enumerate([("vco2_tri", "tri"), ("vco2_saw", "saw"), ("vco2_pulse", "pulse"), ("vco2_noise", "NOISE")]):
-        p.button(k, 950 + 42 * i, ROW_Y, glyph_kind=g)
+    # SYNC (two buttons stacked) under RANGE, WAVEFORM (2 x 2) under TUNE: the same two rows
+    p.text_fit("SYNC", 906, GRID_TITLE, 10, 80)
+    p.button("sync_12", 906 - 36, GRID_ROWS[0], glyph_kind="arrowr", caption="1\u21922", cap_pos="right", cap_size=9)
+    p.button("sync_21", 906 - 36, GRID_ROWS[1], glyph_kind="arrowl", caption="2\u21921", cap_pos="right", cap_size=9)
+    wave_grid(p, 1058, [("vco2_tri", "tri"), ("vco2_saw", "saw"), ("vco2_pulse", "pulse"), ("vco2_noise", "NOISE")])
     # MIXER
     p.knob("mix", 1207, 262, "MIX", lo="VCO-1", hi="VCO-2", mid="", name_w=60)
     p.qrows = [["lfo1_rate", "lfo1_delay", "vcomod_lfo", "vcomod_env"], ["pw", "pwm", "xmod_manual", "xmod_env"],
                ["vco1_range", "vco2_range", "vco2_tune", "mix"]]
+    # brand variation A: the SD88ME mark, medium weight, faint and alone in the mixer's empty foot, like a maker's engraving
+    p.ink.brand("mark-medium-cream.svg", 1207, 566, 46, 0.5)
     return p
+
+
+GRID_TITLE, GRID_ROWS = 404, (436, ROW_Y)     # a 2 x 2 button grid's title and its rows' button tops (the last row lines up with the row elsewhere)
+
+
+def wave_grid(p, cx, keys, pitch=60):
+    """WAVEFORM as a 2 x 2 grid centred under a knob: the symbols over their buttons, tri / saw above pulse / square."""
+    p.text_fit("WAVEFORM", cx, GRID_TITLE, 10, 150)
+    for i, (k, g) in enumerate(keys):
+        p.button(k, cx + (pitch / 2 if i % 2 else -pitch / 2) - BTN_S[0] / 2, GRID_ROWS[i // 2], glyph_kind=g)
 
 
 def feet_knob(p, key, cx, cy, vco2):
@@ -467,6 +483,9 @@ def page_vcf():
     p.slider("env2_kf", 1212, "FOLLOW", sub="KEY", nums=(False, True), width=64)
     p.qrows = [["vcf_freq", "vcf_res", "vcf_env", "vcf_lfo"], ["vcf_kybd", "vca_level", "vca_lfo"],
                ["env1_a", "env1_d", "env1_s", "env1_r"], ["env2_a", "env2_d", "env2_s", "env2_r"]]
+    # brand variation B: the plugin's sigil (Lissajous 9:5, the ratio the site gives it) in the ENV-2 corner, with the ratio as fine print
+    p.ink.brand("sigil-jupe-6-cream.svg", 1222, 574, 54, 0.7)
+    p.ink.text("9:5", 1222, 608, 7.5, "c", colour=(150, 150, 146))
     return p
 
 
@@ -528,6 +547,10 @@ def page_perform():
     p.ink.text("HQ: VOICES AT 2X   ECO: AT 1X", 1132, 524, 8, colour=(170, 170, 166))
     p.qrows = [["volume", "glide_time", "arp_rate", "detune"], ["bend_vco", "bend_vcf", "bend_lever"],
                ["lfo2_vco", "lfo2_vcf", "lfo2_rate", "lfo2_rise"]]
+    # brand variation C: mark and sigil as a pair, a hallmark under QUALITY
+    p.ink.brand("mark-medium-cream.svg", 1094, 574, 44, 0.5)
+    p.ink.line(1132, 556, 1132, 592, 1.0, (120, 120, 116))
+    p.ink.brand("sigil-jupe-6-cream.svg", 1170, 574, 50, 0.7)
     return p
 
 
@@ -749,8 +772,9 @@ def glow(im, colour=(255, 40, 20), radius=4, strength=0.9):
     """A soft red bloom round whatever glows (the LEDs and lit buttons' bright parts), as a camera sees a lit LED."""
     a = im.split()[3]
     r, g, b, _ = im.split()
-    bright = Image.eval(r, lambda v: 255 if v > 200 else 0)
-    bright = Image.composite(bright, Image.new("L", im.size, 0), Image.eval(g, lambda v: 255 if v < 120 else 0))
+    # the lit parts: strongly red (r high, g and b low), whatever the cap's own colour
+    red = Image.eval(r, lambda v: 255 if v > 170 else 0)
+    bright = Image.composite(red, Image.new("L", im.size, 0), Image.eval(g, lambda v: 255 if v < 110 else 0))
     halo = bright.filter(ImageFilter.GaussianBlur(radius)).point(lambda v: int(v * strength))
     layer = Image.new("RGBA", im.size, colour + (0,))
     layer.putalpha(halo)
