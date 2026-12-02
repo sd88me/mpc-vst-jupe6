@@ -70,7 +70,7 @@ def plastic(name, base, rough=0.32, emit=None, emit_s=0.0, sss=0.0):
     return m
 
 
-BTN_COLOURS = {"purple": (0.30, 0.22, 0.62), "cream": (0.72, 0.68, 0.54), "cream_h": (0.72, 0.68, 0.54), "white": (0.78, 0.77, 0.72),
+BTN_COLOURS = {"purple": (0.30, 0.22, 0.62), "cream": (0.72, 0.68, 0.54), "cream_h": (0.72, 0.68, 0.54), "white": (0.78, 0.77, 0.72), "white_w": (0.78, 0.77, 0.72),
                "lightblue": (0.30, 0.45, 0.85), "blue": (0.10, 0.20, 0.62)}
 
 
@@ -187,16 +187,21 @@ def glow_plastic(name, base, lit):
         gr = nt.nodes.new("ShaderNodeTexGradient"); gr.gradient_type = "SPHERICAL"
         Lk(tc.outputs["Object"], mp.inputs["Vector"]); Lk(mp.outputs["Vector"], gr.inputs["Vector"])
         ramp = nt.nodes.new("ShaderNodeValToRGB")
-        ramp.color_ramp.elements[0].position = 0.12; ramp.color_ramp.elements[0].color = (0, 0, 0, 1)
-        ramp.color_ramp.elements[1].position = 0.62; ramp.color_ramp.elements[1].color = (1, 1, 1, 1)
+        ramp.color_ramp.elements[0].position = 0.0; ramp.color_ramp.elements[0].color = (0, 0, 0, 1)
+        ramp.color_ramp.elements[1].position = 0.92; ramp.color_ramp.elements[1].color = (1, 1, 1, 1)
         Lk(gr.outputs["Fac"], ramp.inputs["Fac"])
-        mul = nt.nodes.new("ShaderNodeMath"); mul.operation = "MULTIPLY"; mul.inputs[1].default_value = 1.7
-        Lk(ramp.outputs["Color"], mul.inputs[0])
-        _inp(b, "Emission Color", "Emission").default_value = (1.0, 0.012, 0.004, 1)
+        pk = nt.nodes.new("ShaderNodeMath"); pk.operation = "POWER"; pk.inputs[1].default_value = 1.8   # peaked: bright core, long soft tail
+        Lk(ramp.outputs["Color"], pk.inputs[0])
+        mul = nt.nodes.new("ShaderNodeMath"); mul.operation = "MULTIPLY"; mul.inputs[1].default_value = 3.0
+        Lk(pk.outputs[0], mul.inputs[0])
+        _inp(b, "Emission Color", "Emission").default_value = (1.0, 0.03, 0.012, 1)
         Lk(mul.outputs[0], b.inputs["Emission Strength"])
-        tint = nt.nodes.new("ShaderNodeMix"); tint.data_type = "RGBA"
-        tint.inputs[6].default_value = (*base, 1); tint.inputs[7].default_value = (0.62, 0.015, 0.01, 1)
-        Lk(ramp.outputs["Color"], tint.inputs["Factor"]); Lk(tint.outputs[2], b.inputs["Base Color"])
+        # the plastic itself: grey at the rim, a light translucent red through the middle, a deep red core
+        tint = nt.nodes.new("ShaderNodeValToRGB"); cr = tint.color_ramp
+        cr.elements[0].position = 0.0; cr.elements[0].color = (*base, 1)
+        cr.elements[1].position = 0.95; cr.elements[1].color = (0.70, 0.03, 0.02, 1)
+        mid = cr.elements.new(0.42); mid.color = (0.95, 0.52, 0.48, 1)
+        Lk(gr.outputs["Fac"], tint.inputs["Fac"]); Lk(tint.outputs["Color"], b.inputs["Base Color"])
     return m
 
 
@@ -212,17 +217,20 @@ def button(style, lit):
         o = box("btn", w / 100.0, h / 100.0, 0.13, (0, 0, 0.065), glow_plastic("btn", (0.66, 0.66, 0.64), lit))
         bevel(o, 0.03, 5); smooth(o, 30)
         return o
-    w, h = {"cream_h": L["btn_h"]}.get(style, L["btn_l"])
+    w, h = {"cream_h": L["btn_h"], "white_w": L["btn_w"]}.get(style, L["btn_l"])
     m = plastic("btn" + style, BTN_COLOURS.get(style, (0.4, 0.4, 0.4)), 0.30)
     _inp(m.node_tree.nodes["Principled BSDF"], "Coat Weight", "Clearcoat").default_value = 0.25
     o = box("btn", w / 100.0, h / 100.0, 0.16, (0, 0, 0.08), m); bevel(o, 0.04, 6); smooth(o, 30)
     # the LED: a small rectangle recessed into the cap's top, a third of the way down, in a dark bezel
     ly = h / 100.0 * 0.5 - 0.11
+    lw_, lh_ = (0.14, 0.055)
+    if style == "white_w":   # the wide trigger: its LED centred, a little wider
+        ly, lw_, lh_ = 0.0, 0.34, 0.07
     dz = -0.015 if lit else 0.0
     if lit:
         o.location.z += dz
-    box("ledbz", 0.18, 0.09, 0.012, (0, ly, 0.158 + dz), M_BEZ)
-    box("led", 0.14, 0.055, 0.012, (0, ly, 0.162 + dz), led_mat(lit))
+    box("ledbz", lw_ + 0.04, lh_ + 0.035, 0.012, (0, ly, 0.158 + dz), M_BEZ)
+    box("led", lw_, lh_, 0.012, (0, ly, 0.162 + dz), led_mat(lit))
     return o
 
 
@@ -299,7 +307,7 @@ if what in ("all", "parts"):
     for key, angles in L["stepped"].items():
         render_part(key, lambda: grey_knob("k"), kb, kb, [("%02d" % i, (lambda a: lambda o: turn(o, a))(a)) for i, a in enumerate(angles)])
     for style in L["styles"]:
-        w, h = {"small": L["btn_s"], "cream_h": L["btn_h"]}.get(style, L["btn_l"])
+        w, h = {"small": L["btn_s"], "cream_h": L["btn_h"], "white_w": L["btn_w"]}.get(style, L["btn_l"])
         for lit in (False, True):
             render_part("btn_%s_%s" % (style, "on" if lit else "off"), (lambda s, l: lambda: button(s, l))(style, lit), w + 4, h + 4)
     lw, lh = L["led"]

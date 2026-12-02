@@ -113,7 +113,7 @@ enum ParamIndex {
 	kLfo2Vcf,
 	kLfo2Rate,
 	kLfo2Rise,
-	kLfo2Trig,   // the LFO-2 button (latching here: on = LFO-2 rises in and runs)
+	kLfo2Trig,   // the LFO-2 trigger: LFO-2 rises in and runs while it is held (the skin returns it to 0 when the finger lifts)
 	kBendLever,  // the bender lever on screen (adds to MIDI pitch bend)
 	kVolume,
 	kMasterTune,

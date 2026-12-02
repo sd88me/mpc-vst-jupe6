@@ -143,15 +143,16 @@ def glyph(ink, kind, cx, cy, w=20, h=10, lw=1.7):
 # small buttons about 0.8 of a cap, its square buttons as wide as a cap and nearly square.
 HEADER = 64                     # the top strip: vents, PRESET (SAVE / DELETE), the wordmark
 BAND0, BAND1 = 72, 100          # a section band's two rules
-SL_CAPY = 132                   # sliders' names
-SL_TOP, SL_LEN = 164, 270       # sliders: the scale's 10 at SL_TOP, 0 at SL_TOP + SL_LEN
-ROW_CAP, ROW_GLYPH, ROW_Y = 466, 482, 496   # the button row under the sliders: its caption, glyphs, buttons' top
+SL_CAPY = 140                   # sliders' names
+SL_TOP, SL_LEN = 172, 270       # sliders: the scale's 10 at SL_TOP, 0 at SL_TOP + SL_LEN
+ROW_CAP, ROW_GLYPH, ROW_Y = 498, 514, 528   # the button row under the sliders: its caption, glyphs, buttons' top
 CAP_W, CAP_H = 44, 24           # a slider cap (px)
 KNOB_D = 62                     # a knob's skirt (px)
 KNOB_BOX = 96                   # its film-strip frame
-BTN_S = (36, 22)                # the small translucent buttons
+BTN_S = (40, 26)                # the small translucent buttons
 BTN_L = (44, 40)                # the coloured square buttons
-BTN_H = (44, 32)                # the header's preset buttons
+BTN_H = (44, 32)
+BTN_W = (220, 30)               # the wide LFO-2 trigger                # the header's preset buttons
 LED = (12, 6)                   # the arpeggio's range LEDs
 SW_KNOB = 150                   # a knob's sweep from the top, each way (degrees)
 BLUE = (74, 128, 214)           # the performance row's bands
@@ -291,7 +292,7 @@ class Page:
 
     def button(self, key, x, y, bid=1, n=1, style="small", caption=None, cap_pos="below", glyph_kind=None, cap_size=10, cap_w=60):
         """A button: small (translucent, glows red from inside), or a colour (purple, cream, lightblue, white: square, a red LED)."""
-        w, h = {"small": BTN_S, "cream_h": BTN_H}.get(style, BTN_L)
+        w, h = {"small": BTN_S, "cream_h": BTN_H, "white_w": BTN_W}.get(style, BTN_L)
         self.holes.append({"x": x - 3, "y": y - 3, "w": w + 6, "h": h + 6, "kind": "well"})
         self.w.append({"kind": "button", "key": key, "box": (x - 2, y - 2, w + 4, h + 4), "style": style, "bid": bid, "n": n})
         ex = [x - 4, y - 4, x + w + 4, y + h + 4]
@@ -328,7 +329,7 @@ def polar(cx, cy, r, deg):
     return cx + r * math.sin(a), cy - r * math.cos(a)
 
 
-VENTS = (18, 520, 14, 40)       # the vent slots in the header: x0, x1, y0, y1
+VENTS = (150, 520, 14, 40)       # the vent slots in the header: x0, x1, y0, y1
 
 
 def header(p):
@@ -361,6 +362,9 @@ def header(p):
     x = (W - 18) * S - wm.width
     p.ink.im.alpha_composite(wm, (x, int(8 * S)))
     p.ink.text("SIX VOICE CIRCUIT-MODELLED POLYPHONIC", (W - 18) - wm.width / S, 58, 8.5, "l", track=0.12)
+    # the SD88ME mark (the dense-sand large one) and this plugin's sigil, top left (top right on a skin whose wordmark is at the left)
+    p.ink.brand("mark-large-cream.svg", 44, 34, 54, 0.8)
+    p.ink.brand("sigil-jupe-6-cream.svg", 106, 34, 52, 0.8)
     p.holes.append({"x": VENTS[0], "y": VENTS[2], "w": VENTS[1] - VENTS[0], "h": VENTS[3] - VENTS[2], "kind": "vents"})
 
 
@@ -372,13 +376,13 @@ def row(x0, n, pitch=42):
 def page_vco():
     p = Page("VCO", 0)
     header(p)
-    spans = [("LFO-1", 16, 200), ("VCO MOD", 200, 366), ("PWM", 366, 532), ("VCO-1", 532, 822), ("VCO-2", 822, 1150), ("MIXER", 1150, 1264)]
+    spans = [("LFO-1", 16, 200), ("VCO MOD", 200, 366), ("PWM", 366, 532), ("VCO-1", 532, 822), ("VCO-2", 822, 1114), ("MIXER", 1114, 1264)]
     p.sections(spans)
     # LFO-1: RATE, DELAY; WAVEFORM under them
     p.slider("lfo1_rate", 72, "RATE", nums=(True, False))
     p.slider("lfo1_delay", 130, "DELAY", nums=(False, True))
     p.text_fit("WAVEFORM", 108, ROW_CAP, 10, 170)
-    p.radio("lfo1_wave", row(30, 4), glyphs=["tri", "sawdown", "square", "RANDOM"])
+    p.radio("lfo1_wave", row(22, 4, 44), glyphs=["tri", "sawdown", "square", "RANDOM"])
     # VCO MOD: LFO, ENV-1; VCO-1 / VCO-2
     p.slider("vcomod_lfo", 254, "LFO", nums=(True, False))
     p.slider("vcomod_env", 312, "ENV-1", nums=(False, True))
@@ -395,28 +399,26 @@ def page_vco():
     # VCO-1: CROSS MOD MANUAL / ENV-1; RANGE; WAVEFORM under the knob
     p.slider("xmod_manual", 580, "MANUAL", nums=(True, False))
     p.slider("xmod_env", 638, "ENV-1", nums=(False, True))
-    p.ink.text("CROSS MOD", 609, 112, 10.5)
-    p.ink.poly([(580, SL_CAPY - 9), (580, 120), (638, 120), (638, SL_CAPY - 9)], 1.2)
-    feet_knob(p, "vco1_range", 735, 262, vco2=False)
+    p.ink.text("CROSS MOD", 609, 118, 10.5)
+    p.ink.poly([(580, SL_CAPY - 9), (580, 128), (638, 128), (638, SL_CAPY - 9)], 1.2)
+    feet_knob(p, "vco1_range", 735, 285, vco2=False)
     wave_grid(p, 735, [("vco1_tri", "tri"), ("vco1_saw", "saw"), ("vco1_pulse", "pulse"), ("vco1_square", "square")])
     # VCO-2: RANGE, TUNE; SYNC and WAVEFORM under the knobs
-    feet_knob(p, "vco2_range", 906, 262, vco2=True)
-    p.knob("vco2_tune", 1058, 262, "TUNE", lo="-", hi="+", mid="0", value=True)
+    feet_knob(p, "vco2_range", 898, 285, vco2=True)
+    p.knob("vco2_tune", 1038, 285, "TUNE", lo="-", hi="+", mid="0", value=True)
     # SYNC (two buttons stacked) under RANGE, WAVEFORM (2 x 2) under TUNE: the same two rows
-    p.text_fit("SYNC", 906, GRID_TITLE, 10, 80)
-    p.button("sync_12", 906 - 36, GRID_ROWS[0], glyph_kind="arrowr", caption="1\u21922", cap_pos="right", cap_size=9)
-    p.button("sync_21", 906 - 36, GRID_ROWS[1], glyph_kind="arrowl", caption="2\u21921", cap_pos="right", cap_size=9)
-    wave_grid(p, 1058, [("vco2_tri", "tri"), ("vco2_saw", "saw"), ("vco2_pulse", "pulse"), ("vco2_noise", "NOISE")])
+    p.text_fit("SYNC", 898, GRID_TITLE, 10, 80)
+    p.button("sync_12", 898 - 36, GRID_ROWS[0], glyph_kind="arrowr", caption="1\u21922", cap_pos="right", cap_size=9)
+    p.button("sync_21", 898 - 36, GRID_ROWS[1], glyph_kind="arrowl", caption="2\u21921", cap_pos="right", cap_size=9)
+    wave_grid(p, 1038, [("vco2_tri", "tri"), ("vco2_saw", "saw"), ("vco2_pulse", "pulse"), ("vco2_noise", "NOISE")])
     # MIXER
-    p.knob("mix", 1207, 262, "MIX", lo="VCO-1", hi="VCO-2", mid="", name_w=60)
+    p.knob("mix", 1189, 285, "MIX", lo="VCO-1", hi="VCO-2", mid="", name_w=60)
     p.qrows = [["lfo1_rate", "lfo1_delay", "vcomod_lfo", "vcomod_env"], ["pw", "pwm", "xmod_manual", "xmod_env"],
                ["vco1_range", "vco2_range", "vco2_tune", "mix"]]
-    # brand variation A: the SD88ME mark, medium weight, faint and alone in the mixer's empty foot, like a maker's engraving
-    p.ink.brand("mark-medium-cream.svg", 1207, 566, 46, 0.5)
     return p
 
 
-GRID_TITLE, GRID_ROWS = 404, (436, ROW_Y)     # a 2 x 2 button grid's title and its rows' button tops (the last row lines up with the row elsewhere)
+GRID_TITLE, GRID_ROWS = 436, (ROW_Y - 60, ROW_Y)     # a 2 x 2 button grid's title and its rows' button tops (the last row lines up with the row elsewhere)
 
 
 def wave_grid(p, cx, keys, pitch=60):
@@ -475,17 +477,14 @@ def page_vcf():
     for i, (k, n) in enumerate([("env1_a", "A"), ("env1_d", "D"), ("env1_s", "S"), ("env1_r", "R")]):
         p.slider(k, 664 + 52 * i, n, nums=(i == 0, False))
     p.slider("env1_kf", 904, "FOLLOW", sub="KEY", nums=(False, True), width=64)
-    p.text_fit("POLARITY", 690, ROW_CAP, 10, 120)
-    p.radio("env1_pol", [(647, ROW_Y), (699, ROW_Y)], glyphs=["env", "envinv"])
+    p.text_fit("POLARITY", 742, ROW_CAP, 10, 120)
+    p.radio("env1_pol", [(742 - 28 - BTN_S[0] / 2, ROW_Y), (742 + 28 - BTN_S[0] / 2, ROW_Y)], glyphs=["env", "envinv"])
     # ENV-2: A D S R, KEY FOLLOW
     for i, (k, n) in enumerate([("env2_a", "A"), ("env2_d", "D"), ("env2_s", "S"), ("env2_r", "R")]):
         p.slider(k, 1000 + 52 * i, n, nums=(i == 0, False))
     p.slider("env2_kf", 1212, "FOLLOW", sub="KEY", nums=(False, True), width=64)
     p.qrows = [["vcf_freq", "vcf_res", "vcf_env", "vcf_lfo"], ["vcf_kybd", "vca_level", "vca_lfo"],
                ["env1_a", "env1_d", "env1_s", "env1_r"], ["env2_a", "env2_d", "env2_s", "env2_r"]]
-    # brand variation B: the plugin's sigil (Lissajous 9:5, the ratio the site gives it) in the ENV-2 corner, with the ratio as fine print
-    p.ink.brand("sigil-jupe-6-cream.svg", 1222, 574, 54, 0.7)
-    p.ink.text("9:5", 1222, 608, 7.5, "c", colour=(150, 150, 146))
     return p
 
 
@@ -526,31 +525,27 @@ def page_perform():
     p.bracket([1110, 1156], by + 44, by + 56)
     p.button("hold", 1206, by, style="purple", caption="HOLD", cap_pos="above")
     # the lower row: BEND (sliders, the selector buttons, the lever), LFO-2 (its knobs and its button), MASTER TUNE, QUALITY
-    spans2 = [("BEND", 16, 344), ("LFO-2", 344, 830), ("TUNING", 830, 1000), ("QUALITY", 1000, 1264)]
+    spans2 = [("BEND", 16, 430), ("LFO-2", 430, 830), ("TUNING", 830, 1000), ("QUALITY", 1000, 1264)]
     p.sections(spans2, y0=350, y1=376)
     st, sl = 430, 120
-    p.slider("bend_vco", 58, "VCO", nums=(True, False), top=st, length=sl, name_y=404)
-    p.slider("bend_vcf", 116, "VCF", nums=(False, True), top=st, length=sl, name_y=404)
+    p.slider("bend_vco", 72, "VCO", nums=(True, False), top=st, length=sl, name_y=404)
+    p.slider("bend_vcf", 134, "VCF", nums=(False, True), top=st, length=sl, name_y=404)
     for i, (k, c) in enumerate([("bend_vco1", "VCO-1"), ("bend_vco2", "VCO-2"), ("bend_wide", "WIDE")]):
-        p.button(k, 172 + 54 * i, 420, style="white", caption=c, cap_pos="below", cap_size=9.5)
-    p.ink.text("BENDER", 252, 516, 10)
-    lx0 = 252 - LEVER_LEN / 2
-    p.slots.append({"x": 252, "y0": 548, "y1": 548, "w": 0, "hx0": lx0 - 10, "hx1": lx0 + LEVER_LEN + 10, "hy": 548, "hh": 10})
-    p.ink.line(252, 530, 252, 536, 1.4)
+        p.button(k, 214 + 62 * i, 420, style="white", caption=c, cap_pos="below", cap_size=9.5)
+    p.ink.text("BENDER", 298, 516, 10)
+    lx0 = 298 - LEVER_LEN / 2
+    p.slots.append({"x": 298, "y0": 548, "y1": 548, "w": 0, "hx0": lx0 - 10, "hx1": lx0 + LEVER_LEN + 10, "hy": 548, "hh": 10})
+    p.ink.line(298, 530, 298, 536, 1.4)
     p.w.append({"kind": "lever", "key": "bend_lever", "box": (int(lx0 - LEVER_W / 2), 548 - 32, int(LEVER_LEN + LEVER_W), 64)})
     p.ext("bend_lever", (lx0 - 14, 506, lx0 + LEVER_LEN + 14, 584))
     for i, (k, c) in enumerate([("lfo2_vco", "VCO"), ("lfo2_vcf", "VCF"), ("lfo2_rate", "RATE"), ("lfo2_rise", "RISE")]):
-        p.knob(k, 404 + 96 * i, 470, c)
-    p.button("lfo2_trig", 774, 450, style="white", caption="LFO-2", cap_pos="above")
+        p.knob(k, 486 + 96 * i, 470, c)
+    p.button("lfo2_trig", 630 - BTN_W[0] / 2, 552, style="white_w", caption="LFO-2", cap_pos="above")
     p.knob("master_tune", 915, 470, "MASTER TUNE", lo="-", hi="+", mid="0", name_w=150)
     p.radio("quality", [(1050 + 66 * i, 450) for i in range(3)], style="lightblue", captions=["HQ", "AUTO", "ECO"], cap_pos="above")
     p.ink.text("HQ: VOICES AT 2X   ECO: AT 1X", 1132, 524, 8, colour=(170, 170, 166))
     p.qrows = [["volume", "glide_time", "arp_rate", "detune"], ["bend_vco", "bend_vcf", "bend_lever"],
                ["lfo2_vco", "lfo2_vcf", "lfo2_rate", "lfo2_rise"]]
-    # brand variation C: mark and sigil as a pair, a hallmark under QUALITY
-    p.ink.brand("mark-medium-cream.svg", 1094, 574, 44, 0.5)
-    p.ink.line(1132, 556, 1132, 592, 1.0, (120, 120, 116))
-    p.ink.brand("sigil-jupe-6-cream.svg", 1170, 574, 50, 0.7)
     return p
 
 
@@ -588,7 +583,7 @@ def keyboard_ink():
 def render(pages, force):
     os.makedirs(RENDER, exist_ok=True)
     layout = {"W": W, "H": H, "S": S, "pages": [], "cap": [CAP_W, CAP_H], "knob_d": KNOB_D, "knob_box": KNOB_BOX,
-              "btn_s": BTN_S, "btn_l": BTN_L, "btn_h": BTN_H, "led": LED, "lever_w": LEVER_W, "styles": ["small", "purple", "cream_h", "white", "lightblue"],
+              "btn_s": BTN_S, "btn_l": BTN_L, "btn_h": BTN_H, "btn_w": BTN_W, "led": LED, "lever_w": LEVER_W, "styles": ["small", "purple", "cream_h", "white", "white_w", "lightblue"],
               "knob_angles": [-SW_KNOB + 2 * SW_KNOB * i / 63 for i in range(64)],
               "stepped": STEPPED, "kb": keyboard_layout()}
     kb = keyboard_ink()
@@ -861,9 +856,11 @@ def tab(p):
                 hide_b = None   # the preset keys stay live (SAVE opens the keyboard over the page)
             else:
                 hide_b = hide
+            held = key == "lfo2_trig"   # the LFO-2 trigger acts while it is held: back to off when the finger lifts
             kids.append(entry("%s %d" % (key, w["bid"]), "Button", {"version": 2, "onImage": on, "offImage": off, "buttonId": w["bid"],
-                                                                     "numButtonsInGroup": w["n"], "handleName": "Data", "gestureBehaviour": GESTURE},
-                              B(*b), P(key), ind=hide_b))
+                                                                     "numButtonsInGroup": w["n"], "handleName": "Data",
+                                                                     "gestureBehaviour": "Hold" if held else GESTURE},
+                              B(*b), ("ResetOnGestureEnd/" + P(key)) if held else P(key), ind=hide_b))
     keyboard(kids)
     rects = []
     for g in p.qrows:
