@@ -465,7 +465,7 @@ STEPPED = {}
 def page_vcf():
     p = Page("VCF", 1)
     header(p)
-    spans = [("VCF", 16, 430), ("VCA", 430, 606), ("ENV-1", 606, 926), ("ENV-2", 926, 1264)]
+    spans = [("VCF", 16, 430), ("VCA", 430, 606), ("ENV-1", 606, 934), ("ENV-2", 934, 1264)]
     p.sections(spans)
     # VCF: FREQ, RES, ENV, LFO, KYBD; MODE (HPF / LPF, both = BPF) and the ENV selector under them
     p.slider("vcf_freq", 90, "FREQ", nums=(True, False))
@@ -486,13 +486,13 @@ def page_vcf():
     # ENV-1: A D S R, KEY FOLLOW; POLARITY under A / D
     for i, (k, n) in enumerate([("env1_a", "A"), ("env1_d", "D"), ("env1_s", "S"), ("env1_r", "R")]):
         p.slider(k, 656 + 52 * i, n, nums=(i == 0, False))
-    p.slider("env1_kf", 886, "FOLLOW", sub="KEY", nums=(False, True), width=64)
+    p.slider("env1_kf", 876, "FOLLOW", sub="KEY", nums=(False, True), width=64)
     p.text_fit("POLARITY", 734, ROW_CAP, 10, 120)
     p.radio("env1_pol", [(734 - 28 - BTN_S[0] / 2, ROW_Y), (734 + 28 - BTN_S[0] / 2, ROW_Y)], glyphs=["env", "envinv"])
     # ENV-2: A D S R, KEY FOLLOW
     for i, (k, n) in enumerate([("env2_a", "A"), ("env2_d", "D"), ("env2_s", "S"), ("env2_r", "R")]):
         p.slider(k, 976 + 52 * i, n, nums=(i == 0, False))
-    p.slider("env2_kf", 1206, "FOLLOW", sub="KEY", nums=(False, True), width=64)
+    p.slider("env2_kf", 1196, "FOLLOW", sub="KEY", nums=(False, True), width=64)
     p.qrows = [["vcf_freq", "vcf_res", "vcf_env", "vcf_lfo"], ["vcf_kybd", "vca_level", "vca_lfo"],
                ["env1_a", "env1_d", "env1_s", "env1_r"], ["env2_a", "env2_d", "env2_s", "env2_r"]]
     return p
