@@ -39,10 +39,10 @@ struct VoiceWaves {
 
 class Voice {
 public:
-	// The BA662's input drive: a single wave at full swing reaches tanh's argument kMixDrive (docs/circuit.md 3.2,
-	// assumed: the hybrid's output level and RA8 have no published values).
+	// The BA662's input drive: a single wave at full swing reaches tanh's argument kMixDrive (docs/circuit.md;
+	// assumed: R51A 15k / RA8 1k are on the drawing, the wave hybrid's output level is not).
 	static constexpr double kMixDrive = 0.6;
-	static constexpr double kMixOut = 1.0 / 0.5370495669980353; // 1 / tanh(0.6): a single full wave = +-1 V into the VCF
+	static constexpr double kMixOut = 1.0 / 0.5370495669980353; // 1 / tanh(0.6): a single full wave = 1 unit (Vcf::kUnityIn volts)
 	// The linear FM depth at full cross mod: VCO-1 swings over 0 .. (1 + kXmodDepth) of its frequency (pin 13
 	// does not go through zero: the CEM3340's current stops at 0).
 	static constexpr double kXmodDepth = 3.0;
@@ -96,7 +96,8 @@ public:
 		// MIXER: the BA662 pair, I_ABC in proportion to the MIX CV and its complement
 		const double mixed = kMixOut * ((1.0 - cv.mix) * fastTanh(kMixDrive * s1) + cv.mix * fastTanh(kMixDrive * s2));
 		m_vcf.setMode(w.vcfMode);
-		const double y = m_vcf.tick(mixed);
+		// into the VCF's input node, and back up from section 2's input divider
+		const double y = m_vcf.tick(mixed * Vcf::kUnityIn) * (1.0 / Vcf::kIn2);
 		// 1st VCA (CEM3360, linear control), output coupling
 		const double v = y * cv.vca;
 		const double hp = v - m_dcX + m_dcA * m_dcY;

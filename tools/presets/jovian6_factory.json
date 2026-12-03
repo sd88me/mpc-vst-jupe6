@@ -904,6 +904,7 @@
     "vco2_saw": "Off",
     "mix": 0,
     "vcf_freq": 4.5,
+    "vca_level": 7,
     "vcf_res": 9.6,
     "vcf_lfo": 2,
     "lfo1_rate": 2.5,

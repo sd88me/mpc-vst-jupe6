@@ -1,4 +1,4 @@
-// The panel's settings as the engine reads them (docs/model.md 1): sliders and knobs 0..1 (the panel's 0-10),
+// The panel's settings as the engine reads them (docs/circuit.md): sliders and knobs 0..1 (the panel's 0-10),
 // switches as small integers. Plain data, copied whole into the engine at each block.
 #pragma once
 

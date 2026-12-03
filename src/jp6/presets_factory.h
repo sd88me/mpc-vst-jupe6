@@ -49,7 +49,7 @@ static const FactoryPreset kFactoryPresets[] = {
 	{"Noise Wind", "vco1_saw=0 vco2_saw=0 vco2_noise=1 mix=10 vcf_hpf=1 vcf_freq=5.5 vcf_res=7 vcf_lfo=2.2 lfo1_rate=1.5 env2_a=6.5 env2_d=7 env2_s=10 env2_r=7.5"},
 	{"Laser Zap", "vco1_saw=0 vco1_square=1 vco1_range=36 vcomod_env=8 env1_a=0 env1_d=4.2 env1_s=0 env1_r=3 env1_pol=1 mix=0 vcf_freq=7 vcf_res=4 env2_a=0 env2_d=4.8 env2_s=0 env2_r=4"},
 	{"Random Bloop", "vco1_saw=0 vco1_tri=1 vco1_range=36 vcomod_lfo=2.4 lfo1_wave=3 lfo1_rate=5.2 mix=0 vcf_freq=5 vcf_res=8 vcf_lfo=1.5 env2_a=0 env2_d=5 env2_s=8 env2_r=5"},
-	{"Sweep Siren", "vco1_saw=0 vco1_tri=1 vco2_saw=0 mix=0 vcf_freq=4.5 vcf_res=9.6 vcf_lfo=2 lfo1_rate=2.5 vcomod_lfo=1.8 env2_a=1 env2_d=5 env2_s=10 env2_r=6"},
+	{"Sweep Siren", "vco1_saw=0 vco1_tri=1 vco2_saw=0 mix=0 vcf_freq=4.5 vca_level=7 vcf_res=9.6 vcf_lfo=2 lfo1_rate=2.5 vcomod_lfo=1.8 env2_a=1 env2_d=5 env2_s=10 env2_r=6"},
 };
 
 constexpr int kNumFactoryPresets = int(sizeof kFactoryPresets / sizeof kFactoryPresets[0]);

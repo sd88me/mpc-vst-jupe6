@@ -1,7 +1,7 @@
 // Jupe-6: a circuit-modelled six-voice analog polysynth after the Roland Jupiter-6 (JP-6), as an MPC instrument (Akai
 // MPC Plugin SDK 1.1). The voice board is solved as circuits from the JP-6 Service Notes (src/jp6/: CEM3340 VCOs, BA662
 // mixer, the IR3109 two-section VCF, CEM3360 VCA); the CPU board's work (assign modes, arpeggio, envelopes, LFOs, the
-// S/H scan) is rebuilt from the manuals (docs/model.md). Not affiliated with Roland.
+// S/H scan) is rebuilt from the manuals (docs/circuit.md). Not affiliated with Roland.
 //
 // Parameter order is frozen in params.lock (index = VST parameter = skin binding): append only.
 //
@@ -486,7 +486,7 @@ private:
 		info.vendor = "sd88me";
 		static constexpr char uid[4] = {JOV6_UID};
 		info.uniqueId = MPC_FOURCC(uid[0], uid[1], uid[2], uid[3]);
-		info.version = 10; // 0.1.0 (plugin.json's version)
+		info.version = 100; // 1.0.0 (plugin.json's version)
 		info.isInstrument = true;
 		info.numInputs = 0;
 		info.numOutputs = 2;

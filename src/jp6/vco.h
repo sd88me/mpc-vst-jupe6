@@ -1,4 +1,4 @@
-// One CEM3340 VCO as the JP-6 uses it (Service Notes p.3b, p.12; docs/circuit.md 2): the saw core's
+// One CEM3340 VCO as the JP-6 uses it (Service Notes p.3b, p.12; docs/circuit.md): the saw core's
 // ramp and reset, the triangle and pulse it derives (pulse = the saw against the PW voltage), the
 // EHM-S226W83S hybrid that brings the waves to equal levels, hard sync wired externally (the chip's own
 // SYNC disabled), and the linear FM input (pin 13 through R40A 1M), which the cross mod drives.

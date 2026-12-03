@@ -1,16 +1,23 @@
-// The JP-6 VCF as a circuit (docs/circuit.md 4): two series state-variable sections on the module board
-// (Service Notes p.11 "VCF CIRCUIT (detail)", p.12 module board), each an M5218 summing amplifier (IC57A) and
-// two IR3109 OTA integrators (IC56A, 330 pF: C102A / C104A, C105A / C103A) with the chip's P-MOS buffers, and a
-// third IR3109 cell (IC57AB) as the resonance VCA in the damping path. An MC14551 (IC61) picks each section's
-// output (LP = the second integrator, HP = the summer); the second section's input has the D10A / D11A
-// 1S2473 pair against peak clipping. LPF = LP, LP; HPF = HP, HP; BPF = HP (section 1) then LP (section 2).
+// The JP-6 VCF as a circuit: two series state-variable sections on the module board (Service Notes "VCF CIRCUIT
+// (detail)"), each an M5218 summing amplifier (IC57A) and two IR3109 OTA integrators (IC56A, 330 pF: C102A /
+// C104A, C105A / C103A) with the chip's P-MOS buffers, and a third IR3109 cell (IC57AB) as the resonance VCA in
+// the damping path. An MC14551 (IC61) picks section 1's output (LP = the second integrator, HP = the summer).
+// LPF = LP, LP; HPF = HP, HP; BPF = HP (section 1) then LP (section 2).
+//
+// The resistor arrays are the Service Notes' own list (RA11 / RA14 = RM0891, RA12 = RM0690, RA13 = RM0688),
+// with the values reconstructed from the MKS-80 notes (docs/circuit.md):
+//  - section 1: the mixer drives the summer's + input through RA12A (47k, 10k || 33k to ground) and also the
+//    resonance cell's input through R58A 33k, next to the band-pass output's 68k, into 560: the level
+//    compensation, the input falling as the resonance rises.
+//  - section 2: fed from IC61 through 56k into the summer's 100k; its own band-pass output reaches the + input
+//    through 47k / 10k, the D10A / D11A pair and 33k: extra damping once the resonance swings far (the "prevention
+//    against peak clips").
 //
 // Solved per sample: trapezoidal integration, Newton on the two capacitor voltages of each section (the
 // sections only feed forward, so each is its own 2x2 solve), retried in shorter steps when it does not
 // converge (the Lemus rule: never take an unconverged sample). The device equations (OTA tanh law and its
 // gain drift with I_ABC, the buffer's soft top) follow Lemus's IR3109 decode (machines/sh101/core/vcf_ir3109,
-// AGPL-3.0); the JP-6's resistor arrays (RA11-RA14: RM0891, RM0690, RM0688) have no published values, so
-// their ratios are assumptions, listed in docs/circuit.md 4.4 with what would settle them.
+// AGPL-3.0).
 #pragma once
 
 #include <algorithm>
@@ -30,14 +37,26 @@ class Vcf {
 public:
 	enum Mode { kLpf = 0, kBpf = 1, kHpf = 2 };
 
-	// Device and network values (docs/circuit.md 4).
+	// Device and network values (docs/circuit.md).
 	static constexpr double kC = 330e-12;      // C102A..C105A (styrol, "P")
 	static constexpr double kVt = 0.025693;    // kT/q at 25 C
-	// RA11A divides the summer's / buffer's swing down to the OTA input. Assumed 1/62 (the ratio of the
-	// SH-101's 68k / 68k / 560 network around the same chip): waits on RM0891's values.
-	static constexpr double kAtten = 1.0 / 62.0;
-	// RA14AB / R58A 33k into the resonance cell's input: assumed the same ratio.
-	static constexpr double kAttenQ = 1.0 / 62.0;
+	// RA11A (RM0891, 68k / 560): the summer's / buffer's swing down to an integrator's OTA input.
+	static constexpr double kAtten = 560.0 / 68560.0;
+	// Section 1's resonance cell input (RA14AB 68k from the band-pass and 560 to ground, R58A 33k from the mixer):
+	// the band-pass output's weight, and the input's relative to it.
+	static constexpr double kAttenQ1 = (1.0 / 68000) / (1.0 / 68000 + 1.0 / 33000 + 1.0 / 560);
+	static constexpr double kResIn = 68.0 / 33.0;
+	// Section 2's resonance cell: RA14AB 68k / 560 only.
+	static constexpr double kAttenQ2 = kAtten;
+	// The summers (RA13A, 100k all round). Section 1: twice RA12A's divider into the + input (47k over 10k || 33k).
+	static constexpr double kIn1 = 2.0 * (10.0 * 33.0 / 43.0) / (47.0 + 10.0 * 33.0 / 43.0);
+	// Section 2: R65A / R66A 56k + RA13A 100k from IC61; its + input's gain to the output is 2 + that.
+	static constexpr double kIn2 = 100.0 / 156.0;
+	static constexpr double kPlus2 = 2.0 + kIn2;
+	// The resonance cell's damping at the bottom of the RESONANCE slider (assumed: the absolute current is set by a
+	// trimmer), and the input node's level that gives section 1 unity gain there (voice.h).
+	static constexpr double kDampMax = 2.0;
+	static constexpr double kUnityIn = 1.0 / (kIn1 + kResIn * kDampMax);
 	// The IR3109 buffer (P-MOS follower) tops out about 2.5 V above the bus (Lemus decode, OML measurement);
 	// below it swings to the CAP pin's rail guard.
 	static constexpr double kBufTop = 2.5, kBufKnee = 0.3;
@@ -49,9 +68,10 @@ public:
 	static constexpr double kOpRail = 6.1;
 	// The OTA's output current gain drifts with I_ABC: 1.022 at 1 uA, -0.143 % per e-fold (Lemus decode).
 	static constexpr double kGain1uA = 1.02213, kGainPerE = 1.433e-3;
-	// D10A / D11A: 1S2473 (1N4148 class), Is 2.52 nA, n 1.752 (Lemus's D30/D31 fit); through RA12A's divider,
-	// which (assumed) puts the knee at about 3.2 V of section 1's output.
-	static constexpr double kDiodeIs = 2.52e-9, kDiodeN = 1.752, kDiodeR = 10e3, kDiodeDiv = 0.25;
+	// D10A / D11A: 1S2473 (1N4148 class), Is 2.52 nA, n 1.752 (Lemus's D30/D31 fit), between RA12A's 47k / 10k from
+	// section 2's band-pass output and its 33k to ground at the summer's + input.
+	static constexpr double kDiodeIs = 2.52e-9, kDiodeN = 1.752;
+	static constexpr double kDiodeTop = 47e3, kDiodeShunt = 10e3, kDiodeLoad = 33e3;
 
 	void prepare(double fs)
 	{
@@ -69,8 +89,8 @@ public:
 	void setMode(int m) { m_mode = m; }
 
 	// One sample. in: the mixer's output (volts). iAbc: the integrators' bias current (A, from the expo
-	// converter). damp: the resonance cell's damping, as the section's 2 zeta at small signal (1.41 ~
-	// Butterworth, 0 = the edge of oscillation; slightly negative self-oscillates). Returns the selected output.
+	// converter). damp: the resonance cell's damping, as the section's 2 zeta at small signal (2 at the
+	// bottom of the slider, 0 = the edge of oscillation; slightly negative self-oscillates). Returns the selected output.
 	double tick(double in, double iAbc, double damp)
 	{
 		setControl(iAbc, damp);
@@ -79,7 +99,7 @@ public:
 
 	// The control side, once per change (the voice calls it once per host sample; the oversampled ticks share it): the integrator
 	// gain k = g_m / C in 1/s per volt of the summer's output (g_m = I_ABC atten / 2 V_T times the output-current gain), prewarped so
-	// the poles sit where the circuit's do at any rate (bilinear warp); and the level compensation.
+	// the poles sit where the circuit's do at any rate (bilinear warp).
 	void setControl(double iAbc, double damp)
 	{
 		if (iAbc == m_lastIabc && damp == m_damp)
@@ -92,19 +112,14 @@ public:
 		if (w > wMax)
 			w = wMax;
 		m_wd = w * fastTanOverX(w * 0.5 * m_t);
-		// Level compensation (Service Notes p.3b: "compensation means for level and prevention against peak clips"): each section's
-		// input falls with its damping, to half at the edge of oscillation (assumed law, docs/circuit.md 4.5)
-		m_comp = 0.5 * (1 + std::clamp(damp / 1.414, 0.0, 1.0));
 	}
 
-	// One sample with the last setControl().
+	// One sample with the last setControl(). in: the mixer node's voltage (R57A).
 	double tick(double in)
 	{
 		++m_stats.samples;
-		const double y1 = solveSection(m_s[0], in * m_comp, m_wd, m_damp, m_mode == kLpf ? 0 : 1);
-		// section 2's input: the diode pair against peak clipping (D10A, D11A) through RA12A
-		const double y2in = diodeLimit(y1) * m_comp;
-		return solveSection(m_s[1], y2in, m_wd, m_damp, m_mode == kHpf ? 1 : 0);
+		const double y1 = solveSection(0, in, m_wd, m_damp, m_mode == kLpf ? 0 : 1);
+		return solveSection(1, y1, m_wd, m_damp, m_mode == kHpf ? 1 : 0);
 	}
 
 	const VcfStats &stats() const { return m_stats; }
@@ -192,24 +207,30 @@ private:
 		dmc = a * dsu + (1 - a) * dsd;
 	}
 
-	// The section's slopes for CAP voltages c: dc/dt = (w 2 V_T / atten) tanh(atten u / 2 V_T) with u the stage's
-	// input voltage; the damping cell injects damp (2 V_T / atten_q) tanh(atten_q BP / 2 V_T) into the summer.
+	// A section's slopes for CAP voltages c: dc/dt = (w 2 V_T / atten) tanh(atten u / 2 V_T) with u the stage's
+	// input voltage; the damping cell injects damp (2 V_T / atten_q) tanh(atten_q u_q / 2 V_T) into the summer, u_q
+	// being the band-pass output, less (section 1) the input's share through R58A. Section 2's + input carries the
+	// diode network's voltage.
 	// Returns the summer's output; fills f and the Jacobian J (d f_i / d c_j).
-	static inline double slopes(const double *c, double in, double w, double damp, double *f, double J[2][2])
+	inline double slopes(int sec, const double *c, double in, double w, double damp, double *f, double J[2][2]) const
 	{
 		double bp, dbp, lp, dlp;
 		buffer(c[0], bp, dbp);
 		buffer(c[1], lp, dlp);
+		const double aq = sec == 0 ? kAttenQ1 : kAttenQ2;
 		double tq, dtq;
-		otaTanh(bp, kAttenQ, tq, dtq);
-		const double sq = 2 * kVt / kAttenQ;
-		const double v = in - lp - damp * sq * tq;
+		otaTanh(sec == 0 ? bp - kResIn * in : bp, aq, tq, dtq);
+		const double sq = 2 * kVt / aq;
+		double vp = 0, dvp = 0;
+		if (sec == 1)
+			diodeFeed(bp, vp, dvp);
+		const double v = (sec == 0 ? kIn1 : kIn2) * in - lp - damp * sq * tq - kPlus2 * vp;
 		double hp, dhp;
 		opamp(v, hp, dhp);
 		const double si = 2 * kVt / kAtten;
 		double t1, dt1, t2, dt2;
 		otaTanh(hp, kAtten, t1, dt1);
-		if (kAtten == kAttenQ) { // the damping cell and the second integrator see the same voltage: one tanh
+		if (sec == 1) { // section 2's damping cell and second integrator see the same voltage: one tanh
 			t2 = tq;
 			dt2 = dtq;
 		} else
@@ -219,8 +240,8 @@ private:
 		mirror(t2, c[1], m1, dm1t, dm1c);
 		f[0] = w * si * t1 * m0;
 		f[1] = w * si * t2 * m1;
-		// d hp / d c0 = dhp * (-damp sq dtq dbp); d hp / d c1 = dhp * (-dlp)
-		const double dh0 = dhp * (-damp * sq * dtq * dbp), dh1 = -dhp * dlp;
+		// d hp / d c0 = dhp * (-damp sq dtq - kPlus2 dvp) dbp; d hp / d c1 = dhp * (-dlp)
+		const double dh0 = dhp * (-damp * sq * dtq - kPlus2 * dvp) * dbp, dh1 = -dhp * dlp;
 		const double g0 = w * si * (m0 + t1 * dm0t), g1 = w * si * (m1 + t2 * dm1t);
 		J[0][0] = g0 * dt1 * dh0 + w * si * t1 * dm0c;
 		J[0][1] = g0 * dt1 * dh1;
@@ -231,8 +252,9 @@ private:
 
 	// One trapezoidal step of length h from the section's state; Newton from a predictor (quadratic through the
 	// last three samples for full steps, linear from the slope for the retries' shorter ones). Returns converged.
-	bool step(Section &s, double in, double w, double damp, double h, bool full)
+	bool step(int sec, double in, double w, double damp, double h, bool full)
 	{
+		Section &s = m_s[sec];
 		const double c0[2] = {s.c[0], s.c[1]};
 		double c[2];
 		if (full) {
@@ -246,7 +268,7 @@ private:
 		bool ok = false;
 		double hp = s.hp;
 		for (int it = 0; it < 8; ++it) {
-			hp = slopes(c, in, w, damp, f, J);
+			hp = slopes(sec, c, in, w, damp, f, J);
 			const double r0 = c[0] - c0[0] - 0.5 * h * (f[0] + s.f[0]);
 			const double r1 = c[1] - c0[1] - 0.5 * h * (f[1] + s.f[1]);
 			const double a = 1 - 0.5 * h * J[0][0], b = -0.5 * h * J[0][1];
@@ -273,7 +295,7 @@ private:
 			ok = false;
 		}
 		if (!ok)
-			hp = slopes(c, in, w, damp, f, J);
+			hp = slopes(sec, c, in, w, damp, f, J);
 		s.c[0] = c[0];
 		s.c[1] = c[1];
 		s.f[0] = f[0];
@@ -282,17 +304,18 @@ private:
 		return ok;
 	}
 
-	double solveSection(Section &s, double in, double w, double damp, int outHp)
+	double solveSection(int sec, double in, double w, double damp, int outHp)
 	{
+		Section &s = m_s[sec];
 		const Section start = s;
-		if (!step(s, in, w, damp, m_t, true)) {
+		if (!step(sec, in, w, damp, m_t, true)) {
 			++m_stats.retried;
 			bool ok = false;
 			for (int parts = 2; parts <= 16 && !ok; parts *= 2) {
 				s = start;
 				ok = true;
 				for (int k = 0; k < parts; ++k)
-					ok = step(s, in, w, damp, m_t / parts, false) && ok;
+					ok = step(sec, in, w, damp, m_t / parts, false) && ok;
 			}
 			if (!ok)
 				++m_stats.failed;
@@ -308,29 +331,30 @@ private:
 		return lp;
 	}
 
-	// The antiparallel pair to ground behind RA12A: v solves (x - v) / R = 2 Is sinh(v / n V_T) for x = u kDiodeDiv;
-	// seen back through the divider it limits section 2's input softly from about 3.2 V of section 1's output.
-	// Solved once into a table over x (monotonic), read with linear interpolation.
+	// Section 2's + input against its band-pass output u: the 47k / 10k divider (Thevenin) drives the antiparallel
+	// pair into 33k; the pair's current i solves (u_th - v_d) / (R_th + 33k) = 2 Is sinh(v_d / n V_T), and the +
+	// input is i 33k. Solved once into a table over u, read with linear interpolation.
 	struct DiodeTable {
 		static constexpr int kN = 4096;
-		static constexpr double kX = 4.0; // |x| covered; beyond it the pair is far into conduction (extrapolated)
+		static constexpr double kX = 8.0; // |u| covered: past the buffers' swing
 		float v[kN + 1];
 		DiodeTable()
 		{
 			const double nvt = kDiodeN * kVt;
-			double vv = 0;
+			const double div = kDiodeShunt / (kDiodeTop + kDiodeShunt);
+			const double rs = kDiodeTop * div + kDiodeLoad;
 			for (int i = 0; i <= kN; ++i) {
-				const double x = -kX + 2 * kX * i / kN;
-				vv = std::fabs(x) < 0.3 ? x : (x > 0 ? 0.3 : -0.3);
-				for (int it = 0; it < 60; ++it) {
-					const double F = (vv - x) / kDiodeR + 2 * kDiodeIs * std::sinh(vv / nvt);
-					const double dF = 1 / kDiodeR + 2 * kDiodeIs * std::cosh(vv / nvt) / nvt;
+				const double th = (-kX + 2 * kX * i / kN) * div;
+				double vd = std::fabs(th) < 0.5 ? th : (th > 0 ? 0.5 : -0.5);
+				for (int it = 0; it < 80; ++it) {
+					const double F = (vd - th) / rs + 2 * kDiodeIs * std::sinh(vd / nvt);
+					const double dF = 1 / rs + 2 * kDiodeIs * std::cosh(vd / nvt) / nvt;
 					const double d = F / dF;
-					vv -= std::clamp(d, -0.05, 0.05);
+					vd -= std::clamp(d, -0.05, 0.05);
 					if (std::fabs(d) < 1e-12)
 						break;
 				}
-				v[i] = float(vv);
+				v[i] = float((th - vd) / rs * kDiodeLoad);
 			}
 		}
 	};
@@ -339,24 +363,22 @@ private:
 		static const DiodeTable &t = *new DiodeTable(); // never destroyed (no static destructors at dlclose)
 		return t;
 	}
-	double diodeLimit(double u)
+	inline void diodeFeed(double u, double &y, double &dy) const
 	{
-		const double x = u * kDiodeDiv;
 		const DiodeTable &t = *m_diode;
-		double pos = (x + DiodeTable::kX) * (DiodeTable::kN / (2 * DiodeTable::kX));
-		if (pos < 0)
-			pos = 0;
-		if (pos > DiodeTable::kN - 1e-9)
-			pos = DiodeTable::kN - 1e-9;
+		constexpr double perV = DiodeTable::kN / (2 * DiodeTable::kX);
+		double pos = (u + DiodeTable::kX) * perV;
+		pos = std::clamp(pos, 0.0, DiodeTable::kN - 1e-9);
 		const int i = int(pos);
-		const double fr = pos - i;
-		return (t.v[i] + (t.v[i + 1] - t.v[i]) * fr) / kDiodeDiv;
+		const double d = double(t.v[i + 1]) - double(t.v[i]);
+		y = t.v[i] + d * (pos - i);
+		dy = d * perV;
 	}
 	const DiodeTable *m_diode = &diodeTable();
 
 	double m_fs = 96000, m_t = 1 / 96000.0;
 	int m_mode = kLpf;
-	double m_lastIabc = -1, m_damp = 1.414, m_wd = 0, m_comp = 1;
+	double m_lastIabc = -1, m_damp = kDampMax, m_wd = 0;
 	Section m_s[2];
 	VcfStats m_stats;
 };

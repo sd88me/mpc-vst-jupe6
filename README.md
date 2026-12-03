@@ -1,27 +1,51 @@
 # Jupe-6
 
-A circuit-modelled six-voice analog polysynth for the Akai MPC, after the Roland Jupiter-6 (not affiliated with Roland). Built on the
-MPC Plugin SDK 1.1 with the Lemus circuit-solving method: the voice board from the service notes (CEM3340 VCOs, BA662 mixer, the IR3109
-two-section multimode VCF, CEM3360 VCA), SOLO / UNISON / SOLO UNISON / POLY-1 / POLY-2, HOLD, arpeggio (free or tempo-synced), glide, bender
-and LFO-2 on the mod wheel. 40 factory presets, 32 user presets (SAVE / DELETE on every page, with an on-screen naming keyboard).
-Skin rendered in Blender from the panel photos. Status: offline-tested only, see docs/NOTES.md. AGPL-3.0-only (engine parts derive from Lemus).
+A circuit-modelled six-voice analog polysynth for the Akai MPC, after the Roland Jupiter-6. Not affiliated with or endorsed by Roland.
 
-    ./build-sdk.sh test      # build (arm32, arm64, native) and run the SDK host simulator
-    ./build-sdk.sh beta      # "Jupe-6 Beta" identity, installs next to the release
-    python3 tools/make_tui.py [--preview]   # skin; Blender via the analogspice-blender Docker image
+## What is in it
+- **Voice:** two CEM3340 VCOs (triangle, saw, pulse, square / noise, hard sync both ways, cross modulation), BA662 mixer, the
+  two-section IR3109 multimode filter (LPF 24 dB, BPF, HPF) solved per sample as a circuit, CEM3360 VCA.
+- **Control:** two envelopes with key follow, LFO-1 with delay, PWM, VCO MOD, portamento / glissando.
+- **Performance:** SOLO, UNISON, SOLO UNISON, POLY-1, POLY-2, HOLD, arpeggio (free or tempo-synced), bender with VCO / VCF amounts,
+  LFO-2 on the trigger button and the mod wheel.
+- **Presets:** 40 factory sounds in ten folders, your own with SAVE / DELETE and an on-screen naming keyboard.
+- **Screen:** a native MPC skin rendered from the panel's layout, with Q-Links on every page.
 
+What is modelled from the circuit and what is assumed: [docs/circuit.md](docs/circuit.md). The engine has been checked against ngspice,
+not against a real instrument.
+
+## Requirements
+An MPC or Force running an MPC OS that loads SDK plugin folders; the preset browser features need MPC OS 3.11. Tested on an MPC Live III.
+CPU is highest on six sustained voices; QUALITY has HQ (2x oversampling) and ECO. AUTO picks HQ on the newer (64-bit) hardware and ECO
+on the older 32-bit units. The 32-bit build has not been measured on a device.
+
+## Install
+With the MPC Plugin SDK: `python3 <sdk>/tools/mpc_remote.py <device ip> update "build/sd88me - VST - Jupe-6"`, then restart MPC.
+By hand: copy the folder `sd88me - VST - Jupe-6` (or unzip the release) into the drive's `VST2 Plugins` folder and restart MPC. After a
+hand copy the factory presets appear in the PRESET picker from the next time the plugin is loaded.
 
 ## Presets
+- **Factory bank:** MPC preset files in the plugin's `Presets/` folder (Brass, Strings, Pads, Keys, Bells, Bass, Leads, Filters,
+  Arpeggios, FX).
+- **User presets:** SAVE writes `<drive>/MPC Documents/Plugin Presets/Instruments/<plugin folder>/<name>.xpl`, the same place as the
+  MPC's own save icon. The plugin also lists them in the PRESET picker's "User" folder; the picker is read when the plugin loads, so a new
+  preset appears there after the plugin is next loaded (the load browser shows it at once). DELETE removes the preset saved last; delete
+  others in the MPC's browser.
 
-- **Factory bank:** 40 sounds in ten folders (Brass, Strings, Pads, Keys, Bells, Bass, Leads, Filters, Arpeggios, FX), as MPC preset
-  files in `Presets/` (made from `presets/presets.json` by the SDK build; `tools/gen_xpl_presets.py` writes that file from
-  `tools/presets/jovian6_factory.json`).
-- **User presets:** SAVE (header) opens the naming keyboard and writes `<drive>/MPC Documents/Plugin Presets/Instruments/<plugin folder>/<name>.xpl`,
-  the file the MPC's own save icon writes. The plugin copies each one into its own `Presets/` as `100-User-<name>.xpl` so the PRESET
-  picker lists them in a "User" folder (the picker reads `Presets/` when the plugin loads: a new preset shows after the plugin is
-  next loaded). DELETE removes the preset this plugin saved last; delete others in the MPC's browser.
-- **Installing:** use the SDK's `mpc_remote.py` / `mpc_local.py` (they fill each preset's library path). A plain folder copy also
-  works: at load the plugin replaces the `@LIBRARY@` placeholder in its own preset files with its library's real path, and the picker
-  shows them from the next load.
-- **Controls worth knowing:** the LFO-2 trigger acts while it is held; the bender springs back to the middle when released (letting
-  go at the very end of its travel cannot be told apart from reaching it, so a full-left bend cannot be held).
+## Controls worth knowing
+- The LFO-2 trigger acts while it is held.
+- The bender springs back to the middle when released. Letting go at the far left end cannot be told apart from reaching it, so a
+  full-left bend cannot be held.
+
+## Build
+    ./build-sdk.sh test      # arm32, arm64 and native builds, parameter-order check, SDK host test
+    ./build-sdk.sh beta      # a "Jupe-6 Beta" identity that installs beside the release
+    python3 tools/make_tui.py [--preview]     # the skin; Blender runs in the analogspice-blender Docker image
+    python3 tools/spice/vcf_check.py          # the filter against ngspice (needs build/vcf_dump from tests/vcf_dump.cpp)
+
+`MPC_SDK` points at the MPC Plugin SDK (default `~/mpc-plugin-builder-sdk-next`). The skin's licensed fonts are not in the repository
+(tools/fonts/FONTS.md); without them the committed `skins/` are used.
+
+## Credits and licence
+AGPL-3.0-only. The IR3109 device equations and the solving method follow [Lemus](https://github.com/lemus-dev/lemus)'s circuit models.
+Resistor-array reconstructions: the "A to Synth" blog. Product names belong to their owners and are used only to say what is modelled.

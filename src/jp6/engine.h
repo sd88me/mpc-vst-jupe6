@@ -1,8 +1,8 @@
-// Jupe-6's engine: six voices (vco.h, vcf.h, voice.h) and what the JP-6's CPUs do around them (docs/model.md):
+// Jupe-6's engine: six voices (vco.h, vcf.h, voice.h) and what the JP-6's CPUs do around them (docs/circuit.md):
 // key assign (SOLO, UNISON, SOLO UNISON, POLY-1, POLY-2, HOLD), the arpeggio, glide, ENV-1 / ENV-2, LFO-1, the
 // bender and LFO-2, and the control voltages they make, refreshed per voice every 2.6 ms as the slave CPU's S/H
 // scan does (Service Notes p.4b) and smoothed by the S/H outputs. The JP-6's firmware is not dumped here, so its
-// envelope and LFO curves are built from the owner's manual and service-notes specifications (docs/model.md 2).
+// envelope and LFO curves are built from the owner's manual and service-notes specifications (docs/circuit.md).
 //
 // render() takes the host's MIDI per block and writes mono audio; voices run at the host rate times the
 // oversampling (2 = HQ, 1 = ECO) and are decimated once, after they are summed.
@@ -77,7 +77,7 @@ private:
 	int m_p = 0;
 };
 
-// ENV-1 / ENV-2 as the firmware runs them (docs/model.md 2.1): times from the sliders, exponential segments (attack
+// ENV-1 / ENV-2 as the firmware runs them (docs/circuit.md): times from the sliders, exponential segments (attack
 // towards an overshoot target, decay and release to -60 dB in the slider's time), KEY FOLLOW shortening them
 // for higher keys. Ticked once per S/H scan.
 struct Env {
@@ -241,7 +241,7 @@ private:
 		bool fresh = false; // woken: the S/H outputs start at the first scan's values
 	};
 
-	// The Computune leaves each VCO a little off: a fixed spread of a few cents (assumed, docs/model.md 2.6).
+	// The Computune leaves each VCO a little off: a fixed spread of a few cents (assumed, docs/circuit.md).
 	static constexpr double kVcoErr[kVoices][2] = {{0.8, -1.1}, {-0.6, 0.9}, {1.2, 0.2}, {-1.0, -0.4}, {0.3, 1.3}, {-0.2, -0.9}};
 	// Unison detune spread per voice (fraction of the DETUNE knob's +-50 cents).
 	static constexpr double kDetune[kVoices] = {0.0, 1.0, -1.0, 0.6, -0.6, 0.3};
@@ -653,6 +653,13 @@ private:
 		}
 	}
 
+	static constexpr double kResOct = 5.1, kResOnset = 0.95;
+	static double resDamp(double r)
+	{
+		const double on = std::exp2(-kResOct * kResOnset), a = Vcf::kDampMax / (1 - on);
+		return a * (std::exp2(-kResOct * r) - on);
+	}
+
 	// ---- LFO-1 (one for all voices) --------------------------------------------------------------------------------
 	double lfo1()
 	{
@@ -698,10 +705,10 @@ private:
 		// the master VCA (uPC1252H2, common to a module board): ENV-2 LEVEL over 60 dB, VCA LFO
 		const double lvl = p.vcaLevel <= 0 ? 0 : std::exp((p.vcaLevel - 1) * 60.0 / 20.0 * 2.302585093);
 		const double master = lvl * (1 - p.vcaLfo * 0.5 * (1 - lfo)) * m_outGain * p.volume * p.volume; // VOLUME: an audio taper
-		// RESONANCE: the damping cell's current falls with the slider (assumed law, docs/circuit.md 4.3): Q ~0.7 at 0,
-		// the edge of oscillation near 9.7, oscillating above
-		const double r = p.vcfRes;
-		const double damp = r < 0.97 ? 1.414 * std::pow(1 - r / 0.97, 1.6) : -0.04 * (r - 0.97) / 0.03;
+		// RESONANCE: the damping cell's current falls exponentially with the CV (R68A 130k into the IR3109's expo
+		// input with the 1.2k posistor: 9.1 mV per volt, 18 mV per octave, 5.1 octaves over a 10 V CV; docs/circuit.md).
+		// The two ends are set by trimmer VR9, so assumed: kDampMax at 0, the edge of oscillation at 9.5.
+		const double damp = resDamp(p.vcfRes);
 		const double lfoOct = 5.0 * p.vcoModLfo * p.vcoModLfo * lfo * 1.0;
 		const double pwLfo = p.pwmSrc == 1 ? p.pwm * 0.5 * (lfo + 1) : 0;
 		VoiceWaves w;
@@ -775,7 +782,7 @@ private:
 	bool m_playing = false;
 	// The VCF's expo converter: the I_ABC for 5 Hz, and the chip's ceiling (about 1 mA)
 	const double m_i5 = Vcf::iAbcFor(5.0), m_iMax = 1.0e-3;
-	// Output scaling (docs/model.md 3): a single voice's saw, filter open, about -12 dBFS.
+	// Output scaling (docs/circuit.md): a single voice's saw, filter open, about -12 dBFS.
 	double m_outGain = 0.35;
 };
 

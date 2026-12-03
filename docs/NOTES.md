@@ -36,8 +36,10 @@ The worst blocks include the note-on block and whatever else the MPC was doing (
 3 LSB (16-bit) of the golden renders. `-O3 -ffast-math` would add only ~5 %, so the SDK's own flags stay. Gen1 (Force, armv7) not measured.
 
 ## Assumed (waits on data)
-RA11-RA14 resistor-array values (the 1/62 attenuators), the resonance law, level compensation, the S/H settling, the envelope and LFO
-curves (no firmware dump: built from the manuals' time ranges), VCO tuning spread, noise level. No comparison against a real unit exists.
+See docs/circuit.md. Since 2026-12-03 the VCF's resistor arrays, level compensation, peak-clip network and the resonance law's shape come
+from the circuit (the 1/62 attenuators, the old resonance and compensation laws and the interstage diode limiter were wrong and are gone).
+No comparison against a real unit exists. The ngspice figures under "Checked" above are the earlier model's; the new model's are in
+docs/circuit.md.
 
 ## Not done
 Stereo/chorus (the JP-6 has none), split/whole key modes and the dual-patch layer, tape and patch memory, Gen1 CPU measurement, device test.
@@ -60,3 +62,7 @@ would not make them less assumed.
   treats a jump to the minimum from beyond 5 % of the travel as a release and moves the lever to the middle.
 - Sounds mode tile (270 x 110) and Track Edit icon (64 x 64): `tools/make_tile.sh` (the SDK's `make_tile.py`).
 - Built against the MPC Plugin SDK 1.2-dev (the build with preset files).
+
+## 2026-12-03: 1.0.0, the VCF from the resistor arrays (offline)
+Factory bank re-measured old against new filter (C major chord, host harness): most sounds 0-3 dB quieter (the real level compensation),
+Random Bloop -9 dB, Sweep Siren +7 dB (self-oscillation is louder: its VCA level lowered to 7). x86 engine CPU unchanged.

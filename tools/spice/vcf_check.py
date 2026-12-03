@@ -6,10 +6,12 @@ against ngspice's at a 20 ns step. Reports the RMS difference in dB under the si
 import math, os, subprocess, sys, tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-VT, C, ATT, ATTQ = 0.025693, 330e-12, 1 / 62.0, 1 / 62.0
+VT, C, ATT = 0.025693, 330e-12, 560 / 68560.0
+ATTQ1 = (1 / 68000.0) / (1 / 68000.0 + 1 / 33000.0 + 1 / 560.0)
+RESIN, IN1, IN2 = 68 / 33.0, 2 * (10 * 33 / 43.0) / (47 + 10 * 33 / 43.0), 100 / 156.0
 G1, GE = 1.02213, 1.433e-3
 TOP, KNEE, RAIL = 2.5, 0.3, 6.1
-IS, N, RD, DIV = 2.52e-9, 1.752, 10e3, 0.25
+IS, N = 2.52e-9, 1.752
 CHI, CLO, RV = 7.3 - 0.65, -7.3 + 0.65, 4 * 0.025693
 
 
@@ -23,9 +25,7 @@ def iabc_for(hz):
 def deck(mode, fc, damp, amp, f, secs):
     i = iabc_for(fc)
     g = G1 - GE * math.log(i / 1e-6)
-    comp = 0.5 * (1 + min(max(damp / 1.414, 0), 1))
     si = 2 * VT / ATT
-    sq = 2 * VT / ATTQ
     buf = lambda n: "(0.5*(v(%s)+%g-sqrt((v(%s)-%g)^2+%g)))" % (n, TOP, n, TOP, KNEE * KNEE)
     op = lambda e: "(abs(%s)<%g ? (%s) : sgn(%s)*(%g+tanh(abs(%s)-%g)))" % (e, RAIL - 1, e, e, RAIL - 1, e, RAIL - 1)
     # the output mirrors near the rails (vcf.h mirror()): the fraction of the OTA current that reaches CAP
@@ -35,17 +35,20 @@ def deck(mode, fc, damp, amp, f, secs):
         sd = "(1/(1+exp(-(v(%s)-%g)/%g)))" % (c, CLO, RV)
         return "(%s*%s+(1-%s)*%s)" % (a, su, a, sd)
     lines = ["* jp6 vcf", "Vin in 0 SIN(0 %g %g)" % (amp, f)]
-    for k, src in ((1, "v(in)*%g" % comp), (2, "v(d)/%g*%g" % (DIV, comp))):
+    out1 = "hp1" if mode != 0 else "lp1"
+    for k in (1, 2):
         bp, lp = buf("c%da" % k), buf("c%db" % k)
-        hp_in = "(%s-%s-%g*%g*tanh(%g*%s/%g))" % (src, lp, damp, sq, ATTQ, bp, 2 * VT)
+        if k == 1:   # RA12A into the + input; R58A into the resonance cell
+            aq, uq, src = ATTQ1, "(%s-%g*v(in))" % (bp, RESIN), "%g*v(in)" % IN1
+        else:        # R65A / R66A from section 1; the diode network on the + input, as parts
+            aq, uq, src = ATT, bp, "(%g*v(%s)-%g*v(n7))" % (IN2, out1, 2 + IN2)
+        hp_in = "(%s-%s-%g*%g*tanh(%g*%s/%g))" % (src, lp, damp, 2 * VT / aq, aq, uq, 2 * VT)
         lines += ["Bhp%d hp%d 0 V=%s" % (k, k, op(hp_in)),
                   "Bo%da 0 c%da I=%g*tanh(%g*v(hp%d)/%g)*%s" % (k, k, i * g, ATT, k, 2 * VT, mir("tanh(%g*v(hp%d)/%g)" % (ATT, k, 2 * VT), "c%da" % k)),
                   "Bo%db 0 c%db I=%g*tanh(%g*%s/%g)*%s" % (k, k, i * g, ATT, bp, 2 * VT, mir("tanh(%g*%s/%g)" % (ATT, bp, 2 * VT), "c%db" % k)),
                   "C%da c%da 0 %g" % (k, k, C), "C%db c%db 0 %g" % (k, k, C),
                   "Bbp%d bp%d 0 V=%s" % (k, k, bp), "Blp%d lp%d 0 V=%s" % (k, k, lp)]
-        if k == 1:
-            out1 = "hp1" if mode != 0 else "lp1"
-            lines += ["Bdv dv 0 V=v(%s)*%g" % (out1, DIV), "Rd dv d %g" % RD, "D1 d 0 dm", "D2 0 d dm", ".model dm D(IS=%g N=%g)" % (IS, N)]
+    lines += ["R47 bp2 n6 47k", "R10 n6 0 10k", "D1 n6 n7 dm", "D2 n7 n6 dm", "R33 n7 0 33k", ".model dm D(IS=%g N=%g)" % (IS, N)]
     out = "hp2" if mode == 2 else "lp2"
     lines += [".options reltol=1e-6 abstol=1e-15 vntol=1e-9 method=gear", ".tran 50n %g 0 50n uic" % secs,
               ".control", "run", "wrdata /tmp/vcfout v(%s)" % out, ".endc", ".end"]
@@ -77,8 +80,8 @@ def interp(t, v, x):
 
 
 CASES = [  # mode, cutoff, damp, amplitude, signal Hz
-    (0, 1000, 1.414, 0.5, 300), (0, 1000, 0.3, 0.5, 900), (0, 2000, 0.05, 1.5, 1900), (1, 1500, 0.3, 1.0, 1400),
-    (2, 800, 0.5, 1.0, 1200), (0, 5000, 0.3, 3.0, 2000), (0, 300, 0.1, 2.0, 280)]
+    (0, 1000, 2.0, 0.23, 300), (0, 1000, 0.3, 0.23, 900), (0, 2000, 0.05, 0.7, 1900), (1, 1500, 0.3, 0.45, 1400),
+    (2, 800, 0.5, 0.45, 1200), (0, 5000, 0.3, 1.4, 2000), (0, 300, 0.1, 0.9, 280)]
 
 
 def fit(ts, ys, f):
