@@ -27,8 +27,21 @@ The images are renders of the skin as it is built (`tools/make_tui.py --preview`
 ## Requirements
 An MPC or Force running an MPC OS that loads SDK plugin folders; the preset browser features need MPC OS 3.11. Tested on an MPC Live III.
 CPU is highest on six sustained voices; QUALITY has HQ (2x oversampling) and ECO. AUTO picks HQ on the newer (64-bit) hardware and ECO
-on the older 32-bit units. On a Force, use ECO (what AUTO picks): the engine's six-voice average there is 56-67 % of one core, with
-peaks up to about 100 % on resonant filter sweeps; HQ with six voices is more than one core can do.
+on the older 32-bit units.
+
+## CPU
+Engine only (`tests/bench_device.cpp`, 48 kHz, 128-sample blocks, one core, MPC running), 1.0.0, 2026-12-03. Average / worst block as a
+share of the block's time; over 100 % means a dropout.
+
+| Workload | Live III HQ | Live III ECO | Force HQ | Force ECO |
+|---|---|---|---|---|
+| 1 voice | 4 / 10 % | 3 / 10 % | 15-16 / 17-22 % | 10-11 / 17-24 % |
+| 6-voice pad | 24 / 31 % | 15 / 21 % | 89-96 / 97-309 % | 56-62 / 72-80 % |
+| 6 voices, resonant sweep | 30 / 44 % | 19 / 28 % | 109-124 / 161-205 % | 67-75 / 105-114 % |
+| 6 voices, sync + cross mod | 25 / 32 % | 16 / 23 % | 91-101 / 103-137 % | 57-63 / 83-95 % |
+
+The Force ranges are two different cores. On a Force keep QUALITY on AUTO (ECO): six-voice HQ is more than one core can do, and heavy
+resonant sweeps can peak over a block even in ECO.
 
 ## Install
 With the MPC Plugin SDK: `python3 <sdk>/tools/mpc_remote.py <device ip> update "build/sd88me - VST - Jupe-6"`, then restart MPC.
