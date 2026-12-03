@@ -25,7 +25,7 @@ not against a real instrument.
 The images are renders of the skin as it is built (`tools/make_tui.py --preview`), not device photos.
 
 ## Requirements
-An MPC or Force running an MPC OS that loads SDK plugin folders; the preset browser features need MPC OS 3.11. Tested on an MPC Live III.
+An MPC or Force running an MPC OS that loads SDK plugin folders; the preset browser features need MPC OS 3.11. Tested on an MPC Live III and a Force.
 CPU is highest on six sustained voices; QUALITY has HQ (2x oversampling) and ECO. AUTO picks HQ on the newer (64-bit) hardware and ECO
 on the older 32-bit units.
 
