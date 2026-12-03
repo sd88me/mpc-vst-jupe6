@@ -12,6 +12,6 @@
   "file64": "VST/jovian6-arm64.so",
   "description": "A circuit-modelled six-voice analog polysynth after the Jupiter-6: CEM3340 VCOs, BA662 mixer, the IR3109 two-section multimode VCF and CEM3360 VCA solved from the service notes; assign modes, arpeggio, 40 factory presets and 32 user presets. Not affiliated with Roland.",
   "author": "sd88me",
-  "url": "https://github.com/sd88me/mpc-vst-jovian6",
+  "url": "https://github.com/sd88me/mpc-vst-jupe6",
   "license": "AGPL-3.0-only"
 }

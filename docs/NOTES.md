@@ -46,3 +46,17 @@ they come from the full-page naming keyboard's keys overlapping each page's rect
 Assumed values that only affect the overload character (the 1/62 attenuators) do not change cutoff: the cutoff law comes from the specified 5 Hz - 30 kHz
 range. Values with no source in the manuals (resonance law, level compensation, tuning spread, S/H settling) were left as they are: inventing numbers
 would not make them less assumed.
+
+
+## 2026-12-03: MPC preset files, tile, device findings (Live III, MPC OS 3.11.0.12, offline + device)
+
+- The PRESET picker lists `<plugin folder>/Presets/*.xpl` (folders from the file names) and is read when the plugin loads; it never lists
+  the VST program list once `Presets/` exists. The MPC's own save icon (and SAVE here) write to `<drive>/MPC Documents/Plugin Presets/
+  Instruments/<plugin folder>/`, which only the load browser reads; the plugin mirrors those into `Presets/` as `100-User-<name>.xpl`.
+- A preset loads only if its `file=` is the library's exact path; the plugin rewrites the SDK's `@LIBRARY@` placeholder at load.
+- `ResetOnGestureEnd` returns a control to its minimum, not the parameter's default: a Button resets in the same millisecond as the tap
+  (no hold); a drag-type strip never registers a plain touch; `AbsoluteRotaryKnob` strip registers the touch and holds the value until
+  the finger lifts (the LFO-2 trigger, any touch gives 0.24). The bender (a drag strip) resets to its minimum on release: the plugin
+  treats a jump to the minimum from beyond 5 % of the travel as a release and moves the lever to the middle.
+- Sounds mode tile (270 x 110) and Track Edit icon (64 x 64): `tools/make_tile.sh` (the SDK's `make_tile.py`).
+- Built against the MPC Plugin SDK 1.2-dev (the build with preset files).

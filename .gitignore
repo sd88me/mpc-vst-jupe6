@@ -1,7 +1,8 @@
 build/
 dist/
 private/
-tools/__pycache__/
+__pycache__/
+*.pyc
 # the skin's licensed fonts: not distributed (tools/fonts/FONTS.md)
 
 tools/fonts/Earth_Normal.ttf

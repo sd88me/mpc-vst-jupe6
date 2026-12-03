@@ -6,7 +6,7 @@
 # MPC_SDK: the SDK checkout (default: mpc-vst-plugins' vendored copy).
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
-SDK="${MPC_SDK:-$HOME/mpc-plugin-builder-sdk-next}"   # the MPC Plugin SDK build with MPC preset files (.xpl): 1.1 plus Presets/, desktop builds
+SDK="${MPC_SDK:-$HOME/mpc-plugin-builder-sdk-next}"   # the MPC Plugin SDK (needs the build with MPC preset files, Presets/*.xpl)
 [ -f "$SDK/tools/build.py" ] || { echo "need the SDK (MPC_SDK)" >&2; exit 1; }
 # params.lock: the parameter ids in Jovian6Plugin.cpp's order, frozen (append only).
 python3 - "$here" <<'PY'

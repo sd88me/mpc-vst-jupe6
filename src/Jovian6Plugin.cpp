@@ -325,18 +325,8 @@ public:
 		if (isSynth(index)) {
 			if (index == kBendLever) { // released: the MPC resets it to its minimum (value -1) in one step from wherever it was
 				const float prev = bendPrev_.exchange(plain);
-				if (FILE *f = std::fopen("/tmp/jupe-dbg.log", "a")) { // debug: the bender's events
-					std::fprintf(f, "%lld bend=%g prev=%g\n", nowMs(), double(plain), double(prev));
-					std::fclose(f);
-				}
 				if (plain <= -0.999f && prev > -0.95f)
 					snapBend_.store(true);
-			}
-			if (index == kLfo2Trig) { // debug: what the host sends for the LFO-2 trigger
-				if (FILE *f = std::fopen("/tmp/jupe-dbg.log", "a")) {
-					std::fprintf(f, "%lld lfo2_trig=%g\n", nowMs(), double(plain));
-					std::fclose(f);
-				}
 			}
 			if (!loading_.load())
 				buttonRules(index, plain >= 0.5f);
@@ -923,8 +913,45 @@ private:
 		return true;
 	}
 
+	// The SDK's installers write the library's path into each Presets/*.xpl; a folder copied by hand still has the placeholder
+	// "@LIBRARY@", and the MPC loads a preset only when that path is the library's own. So the plugin fixes its files at load
+	// (the picker shows them from the next load on).
+	void retargetPresets()
+	{
+		const std::string folder = mpc::detail::computePluginFolder(), lib = mpc::detail::libraryPath();
+		if (folder.empty() || lib.empty())
+			return;
+		DIR *d = ::opendir((folder + "/Presets").c_str());
+		if (!d)
+			return;
+		std::vector<std::string> files;
+		while (dirent *e = ::readdir(d)) {
+			const std::string n = e->d_name;
+			if (n.size() > 4 && ::strcasecmp(n.c_str() + n.size() - 4, ".xpl") == 0)
+				files.push_back(folder + "/Presets/" + n);
+		}
+		::closedir(d);
+		const std::string marker = "@LIBRARY@", path = xmlText(lib);
+		for (const std::string &f : files) {
+			std::string t = readAll(f);
+			size_t at = t.find(marker);
+			if (at == std::string::npos)
+				continue;
+			for (; at != std::string::npos; at = t.find(marker, at + path.size()))
+				t.replace(at, marker.size(), path);
+			if (FILE *o = std::fopen((f + ".tmp").c_str(), "wb")) {
+				const bool ok = std::fwrite(t.data(), 1, t.size(), o) == t.size();
+				if (std::fclose(o) == 0 && ok)
+					std::rename((f + ".tmp").c_str(), f.c_str());
+				else
+					std::remove((f + ".tmp").c_str());
+			}
+		}
+	}
+
 	void loadFavs()
 	{
+		retargetPresets();
 		{
 			std::lock_guard<std::mutex> g(favMu_);
 			favs_.assign(kFavSlots, Fav());
