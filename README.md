@@ -15,7 +15,7 @@ Skin rendered in Blender from the panel photos. Status: offline-tested only, see
 
 - **Factory bank:** 40 sounds in ten folders (Brass, Strings, Pads, Keys, Bells, Bass, Leads, Filters, Arpeggios, FX), as MPC preset
   files in `Presets/` (made from `presets/presets.json` by the SDK build; `tools/gen_xpl_presets.py` writes that file from
-  `tools/presets/jupe6_factory.json`).
+  `tools/presets/jovian6_factory.json`).
 - **User presets:** SAVE (header) opens the naming keyboard and writes `<drive>/MPC Documents/Plugin Presets/Instruments/<plugin folder>/<name>.xpl`,
   the file the MPC's own save icon writes. The plugin copies each one into its own `Presets/` as `100-User-<name>.xpl` so the PRESET
   picker lists them in a "User" folder (the picker reads `Presets/` when the plugin loads: a new preset shows after the plugin is
