@@ -2,6 +2,8 @@
 
 A circuit-modelled six-voice analog polysynth for the Akai MPC, after the Roland Jupiter-6. Not affiliated with or endorsed by Roland.
 
+![The PERFORM page](docs/images/perform.png)
+
 ## What is in it
 - **Voice:** two CEM3340 VCOs (triangle, saw, pulse, square / noise, hard sync both ways, cross modulation), BA662 mixer, the
   two-section IR3109 multimode filter (LPF 24 dB, BPF, HPF) solved per sample as a circuit, CEM3360 VCA.
@@ -13,6 +15,14 @@ A circuit-modelled six-voice analog polysynth for the Akai MPC, after the Roland
 
 What is modelled from the circuit and what is assumed: [docs/circuit.md](docs/circuit.md). The engine has been checked against ngspice,
 not against a real instrument.
+
+| VCO page | VCF page |
+|---|---|
+| ![LFO, PWM, the two VCOs and the mixer](docs/images/vco.png) | ![The filter, VCA and envelopes](docs/images/vcf.png) |
+
+![The preset naming keyboard](docs/images/keyboard.png)
+
+The images are renders of the skin as it is built (`tools/make_tui.py --preview`), not device photos.
 
 ## Requirements
 An MPC or Force running an MPC OS that loads SDK plugin folders; the preset browser features need MPC OS 3.11. Tested on an MPC Live III.
@@ -41,6 +51,7 @@ hand copy the factory presets appear in the PRESET picker from the next time the
     ./build-sdk.sh test      # arm32, arm64 and native builds, parameter-order check, SDK host test
     ./build-sdk.sh beta      # a "Jupe-6 Beta" identity that installs beside the release
     python3 tools/make_tui.py [--preview]     # the skin; Blender runs in the analogspice-blender Docker image
+    # docs/images/: copies of build/skin-preview/*.png; catalog.png is the PERFORM page at 2:1 for a catalog listing
     python3 tools/spice/vcf_check.py          # the filter against ngspice (needs build/vcf_dump from tests/vcf_dump.cpp)
 
 `MPC_SDK` points at the MPC Plugin SDK (default `~/mpc-plugin-builder-sdk-next`). The skin's licensed fonts are not in the repository
