@@ -1,0 +1,16 @@
+[
+  {
+    "version": "1.0.0",
+    "device": "MPC Live III (Gen2)",
+    "firmware": "MPC OS 3.11.0.12",
+    "date": "2026-12-03",
+    "note": "Installed from the SDK folder build; reported loading OK. Engine CPU measured on the device (README)."
+  },
+  {
+    "version": "1.0.0",
+    "device": "Force (Gen1)",
+    "firmware": "MPC OS 3.10.1.12",
+    "date": "2026-12-03",
+    "note": "Installed from the SDK folder build; reported loading OK. 32-bit host test 19/19 and engine CPU measured on the device (README)."
+  }
+]

@@ -76,4 +76,4 @@ Engine bench (`tests/bench_device.cpp`, cortex-a17 -O2, 48 kHz / 128, pinned; me
 | 6 voices res + sweep | 124/205 \| 109/161 | 75/114 \| 67/105 |
 | 6 voices sync + xmod | 101/137 \| 91/103 | 63/83 \| 57/95 |
 The 32-bit plugin passed the SDK host test on the device (19/19, from a temp folder; 29-32 % average over a run whose chord is not held
-throughout, at 44.1 kHz). Installed on the SD card; not yet loaded in MPC.
+throughout, at 44.1 kHz). Installed on the SD card; after the restart the user reported it loads OK in MPC (tested.json, also for the Live III).

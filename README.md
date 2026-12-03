@@ -29,6 +29,8 @@ An MPC or Force running an MPC OS that loads SDK plugin folders; the preset brow
 CPU is highest on six sustained voices; QUALITY has HQ (2x oversampling) and ECO. AUTO picks HQ on the newer (64-bit) hardware and ECO
 on the older 32-bit units.
 
+Tested devices: [tested.json](tested.json).
+
 ## CPU
 Engine only (`tests/bench_device.cpp`, 48 kHz, 128-sample blocks, one core, MPC running), 1.0.0, 2026-12-03. Average / worst block as a
 share of the block's time; over 100 % means a dropout.
