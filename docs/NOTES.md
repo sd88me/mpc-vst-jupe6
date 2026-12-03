@@ -66,3 +66,14 @@ would not make them less assumed.
 ## 2026-12-03: 1.0.0, the VCF from the resistor arrays (offline)
 Factory bank re-measured old against new filter (C major chord, host harness): most sounds 0-3 dB quieter (the real level compensation),
 Random Bloop -9 dB, Sweep Siren +7 dB (self-oscillation is louder: its VCA level lowered to 7). x86 engine CPU unchanged.
+
+## 2026-12-03: Force (Gen1, armv7, MPC OS 3.10.1.12), 1.0.0 (device, MPC running)
+Engine bench (`tests/bench_device.cpp`, cortex-a17 -O2, 48 kHz / 128, pinned; mean / worst block, % of real time), core 3 | core 1:
+| | HQ | ECO |
+|---|---|---|
+| 1 voice saw | 15/17 \| 16/22 | 11/24 \| 10/17 |
+| 6 voices pad | 96/309 \| 89/97 | 62/80 \| 56/72 |
+| 6 voices res + sweep | 124/205 \| 109/161 | 75/114 \| 67/105 |
+| 6 voices sync + xmod | 101/137 \| 91/103 | 63/83 \| 57/95 |
+The 32-bit plugin passed the SDK host test on the device (19/19, from a temp folder; 29-32 % average over a run whose chord is not held
+throughout, at 44.1 kHz). Installed on the SD card; not yet loaded in MPC.

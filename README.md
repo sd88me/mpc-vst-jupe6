@@ -27,7 +27,8 @@ The images are renders of the skin as it is built (`tools/make_tui.py --preview`
 ## Requirements
 An MPC or Force running an MPC OS that loads SDK plugin folders; the preset browser features need MPC OS 3.11. Tested on an MPC Live III.
 CPU is highest on six sustained voices; QUALITY has HQ (2x oversampling) and ECO. AUTO picks HQ on the newer (64-bit) hardware and ECO
-on the older 32-bit units. The 32-bit build has not been measured on a device.
+on the older 32-bit units. On a Force, use ECO (what AUTO picks): the engine's six-voice average there is 56-67 % of one core, with
+peaks up to about 100 % on resonant filter sweeps; HQ with six voices is more than one core can do.
 
 ## Install
 With the MPC Plugin SDK: `python3 <sdk>/tools/mpc_remote.py <device ip> update "build/sd88me - VST - Jupe-6"`, then restart MPC.
