@@ -46,6 +46,8 @@ The Force ranges are two different cores. On a Force keep QUALITY on AUTO (ECO):
 resonant sweeps can peak over a block even in ECO.
 
 ## Install
+Download the zip from the [latest release](https://github.com/sd88me/mpc-vst-jupe6/releases/latest).
+
 With the MPC Plugin SDK: `python3 <sdk>/tools/mpc_remote.py <device ip> update "build/sd88me - VST - Jupe-6"`, then restart MPC.
 By hand: copy the folder `sd88me - VST - Jupe-6` (or unzip the release) into the drive's `VST2 Plugins` folder and restart MPC. After a
 hand copy the factory presets appear in the PRESET picker from the next time the plugin is loaded.

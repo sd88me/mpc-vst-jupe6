@@ -47,6 +47,9 @@ PY
   exit
 fi
 python3 "$SDK/tools/build.py" "$here" --no-ui
+# the licence texts ship with the binaries (AGPL; the SDK framework compiled into them is MIT)
+cp "$here/LICENSE" "$here/build/sd88me - VST - Jupe-6/LICENSE"
+cp "$SDK/LICENSE" "$here/build/sd88me - VST - Jupe-6/LICENSE-MPC-SDK.txt"
 if [ "${1:-}" = test ]; then
   "$SDK/.sdk-tools/host_sim" "$here/build/native/jupe-6.so" test --notes 48,55,60 --wav "$here/build/test.wav"
 fi
