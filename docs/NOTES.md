@@ -77,3 +77,10 @@ Engine bench (`tests/bench_device.cpp`, cortex-a17 -O2, 48 kHz / 128, pinned; me
 | 6 voices sync + xmod | 101/137 \| 91/103 | 63/83 \| 57/95 |
 The 32-bit plugin passed the SDK host test on the device (19/19, from a temp folder; 29-32 % average over a run whose chord is not held
 throughout, at 44.1 kHz). Installed on the SD card; after the restart the user reported it loads OK in MPC (tested.json, also for the Live III).
+
+## 2026-12-29: 1.0.2, 1.0.1 refused by MPC ("Please update MPC 3 Software") (reports from users; fix offline only)
+- 1.0.1's `version.xml` said `<uiversion>0.1.0.1</uiversion>`; 1.0.0 said `0.1.0.0`, the highest the SDK's `validate.py` accepts. #1 and #3
+  report the message with 1.0.1 (#3 and a comment on #1: Live III, MPC OS 3.11). Where the higher number came from is not known: check
+  `version.xml` in the built folder before a release.
+- 1.0.2 is the published 1.0.1 SDK zip with `version.xml` (version 1.0.2.0, uiversion 0.1.0.0) and `plugin.json` (version) changed, nothing
+  else. It passes the catalog conversion and check for both builds. **Not yet tested on a device.**
